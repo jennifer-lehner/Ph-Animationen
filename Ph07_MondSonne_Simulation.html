@@ -307,11 +307,14 @@ const appEl = document.querySelector(".app");
 let appScale = 1;
 function layout(){
   const vw = window.innerWidth, vh = window.innerHeight;
-  appEl.classList.toggle("portrait", vh > vw*1.05);
-  const bw = appEl.offsetWidth, bh = appEl.offsetHeight;
+  const portrait = vh > vw*1.05;
+  appEl.classList.toggle("portrait", portrait);
+  // Mindestgröße der Anordnung; sie wird so skaliert, dass sie hineinpasst, und füllt dann den ganzen Bildschirm aus
+  const bw = portrait ? 820 : 1280, bh = portrait ? 1180 : 860;
   appScale = Math.min(vw/bw, vh/bh);
-  const ox = (vw - bw*appScale)/2, oy = (vh - bh*appScale)/2;
-  appEl.style.transform = `translate(${ox}px,${oy}px) scale(${appScale})`;
+  appEl.style.width = (vw/appScale) + "px";
+  appEl.style.height = (vh/appScale) + "px";
+  appEl.style.transform = `scale(${appScale})`;
 }
 function fit(){
   layout();
@@ -338,7 +341,7 @@ function makeView(cx,cy,s,rot,C){
 let views = {};
 
 function overviewView(){
-  const {w,h} = size.over; const s = Math.min(w,h)/2/(D_SE+A_M+R_M+22);
+  const {w,h} = size.over; const s = Math.min(w,h)/2/(D_SE+A_M+R_M+45);
   return makeView(w/2, h/2+8, s, 0, V(0,0));
 }
 function lupeView(P){
