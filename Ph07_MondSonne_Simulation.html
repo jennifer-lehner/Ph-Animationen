@@ -16,7 +16,7 @@
   /* Feste Grundgröße, die als Ganzes auf den Bildschirm skaliert wird (alle Felder immer gleichzeitig sichtbar) */
   .app{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;grid-template-columns:1fr 300px;gap:12px;
     width:1280px;height:860px;padding:12px}
-  .stage{display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:1fr auto;gap:12px;min-height:0;min-width:0}
+  .stage{display:grid;grid-template-columns:1.45fr 1fr;grid-template-rows:1fr auto;gap:12px;min-height:0;min-width:0}
   .col{display:grid;grid-template-rows:1.25fr 1fr;gap:12px;min-height:0}
   .view{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--stage);min-height:0}
   .view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
@@ -341,7 +341,7 @@ function makeView(cx,cy,s,rot,C){
 let views = {};
 
 function overviewView(){
-  const {w,h} = size.over; const s = Math.min(w,h)/2/(D_SE+A_M+R_M+45);
+  const {w,h} = size.over; const s = (Math.min(w,h)/2 - 52)/(D_SE+A_M+R_M+4);   // Platz am Rand für Beschriftungen
   return makeView(w/2, h/2+8, s, 0, V(0,0));
 }
 function lupeView(P){
@@ -449,6 +449,12 @@ function label(g, p, text, opts={}){
   g.save();
   g.font = `${opts.bold?"700 ":"600 "}${opts.size||13}px system-ui,-apple-system,Segoe UI,Arial,sans-serif`;
   g.textAlign = opts.align||"center"; g.textBaseline = "middle";
+  // Beschriftung immer vollständig im Feld halten (Rand 6 px)
+  const cw = g.canvas.clientWidth, ch = g.canvas.clientHeight, tw = g.measureText(text).width, m = 6;
+  const al = g.textAlign;
+  let left = al==="left" ? p.x : al==="right" ? p.x - tw : p.x - tw/2;
+  left = Math.max(m, Math.min(cw - m - tw, left));
+  p = V(al==="left" ? left : al==="right" ? left + tw : left + tw/2, Math.max(m+8, Math.min(ch - m - 8, p.y)));
   if(opts.stroke!==false){ g.lineWidth = 3.5; g.strokeStyle = "rgba(0,0,0,0.85)"; g.lineJoin="round"; g.strokeText(text,p.x,p.y); }
   g.fillStyle = opts.color||"#fff"; g.fillText(text,p.x,p.y);
   g.restore();
