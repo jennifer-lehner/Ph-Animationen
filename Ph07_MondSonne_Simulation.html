@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Mond- und Sonnenfinsternis – Simulation</title>
 <style>
   :root{
@@ -12,7 +12,10 @@
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:var(--bg);color:#fff;
     font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
-  .app{display:grid;grid-template-columns:1fr 300px;gap:12px;height:100vh;padding:12px}
+  html,body{overflow:hidden;width:100%;height:100%}
+  /* Feste Grundgröße, die als Ganzes auf den Bildschirm skaliert wird (alle Felder immer gleichzeitig sichtbar) */
+  .app{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;grid-template-columns:1fr 300px;gap:12px;
+    width:1280px;height:860px;padding:12px}
   .stage{display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:1fr auto;gap:12px;min-height:0;min-width:0}
   .col{display:grid;grid-template-rows:1.25fr 1fr;gap:12px;min-height:0}
   .view{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--stage);min-height:0}
@@ -65,19 +68,17 @@
   body.phasen .ecl{display:none}
   .tip{font-size:12.5px;color:var(--muted);margin-top:4px}
 
-  @media (max-width:1100px), (orientation:portrait){
-    .app{grid-template-columns:1fr;height:auto}
-    .stage{grid-template-columns:1fr;grid-template-rows:auto}
-    .col{grid-template-rows:auto auto}
-    .overview{height:min(92vw,620px)}
-    .lupe{height:min(60vw,400px)}
-    .blick{height:min(52vw,330px)}
-    .timebar{grid-column:1}
-    .side{display:contents}
-    .side .panel{order:1}
-    .side .panel.modepanel{order:-1}
-    .app > .stage{order:0}
-  }
+  /* Hochformat (z. B. iPad hochkant): eigene Anordnung, ebenfalls ohne Scrollen */
+  .app.portrait{grid-template-columns:1fr;grid-template-rows:auto 1fr;width:820px;height:1180px}
+  .app.portrait .stage{grid-template-columns:1fr 1fr;grid-template-rows:480px 300px auto}
+  .app.portrait .overview{grid-column:1 / span 2}
+  .app.portrait .col{grid-column:1 / span 2;grid-template-columns:1fr 1fr;grid-template-rows:1fr}
+  .app.portrait .timebar{grid-column:1 / span 2}
+  .app.portrait .side{flex-direction:row;overflow:hidden}
+  .app.portrait .side .panel{flex:1;min-width:0}
+  .app.portrait .side .modepanel{flex:1.05}
+  .app.portrait .chk{min-height:31px}
+  .app.portrait .tip{display:none}
 </style>
 </head>
 <body>
@@ -302,15 +303,27 @@ function phaseName(phi){
 const cv = {over:document.getElementById("cOver"), lupe:document.getElementById("cLupe"), blick:document.getElementById("cBlick")};
 const ctx = {over:cv.over.getContext("2d"), lupe:cv.lupe.getContext("2d"), blick:cv.blick.getContext("2d")};
 const size = {};
+const appEl = document.querySelector(".app");
+let appScale = 1;
+function layout(){
+  const vw = window.innerWidth, vh = window.innerHeight;
+  appEl.classList.toggle("portrait", vh > vw*1.05);
+  const bw = appEl.offsetWidth, bh = appEl.offsetHeight;
+  appScale = Math.min(vw/bw, vh/bh);
+  const ox = (vw - bw*appScale)/2, oy = (vh - bh*appScale)/2;
+  appEl.style.transform = `translate(${ox}px,${oy}px) scale(${appScale})`;
+}
 function fit(){
-  const dpr = Math.min(window.devicePixelRatio||1, 2.5);
+  layout();
+  const dpr = Math.min((window.devicePixelRatio||1)*appScale, 3);
   for(const k in cv){
-    const r = cv[k].getBoundingClientRect();
-    size[k] = {w:r.width, h:r.height, dpr};
-    cv[k].width = Math.max(1,Math.round(r.width*dpr)); cv[k].height = Math.max(1,Math.round(r.height*dpr));
+    const w = cv[k].clientWidth, h = cv[k].clientHeight;
+    cv[k].width = Math.max(1,Math.round(w*dpr)); cv[k].height = Math.max(1,Math.round(h*dpr));
+    size[k] = {w, h, dpr: cv[k].width/Math.max(1,w)};
   }
 }
-new ResizeObserver(()=>{fit(); draw();}).observe(document.querySelector(".app"));
+window.addEventListener("resize", ()=>{ fit(); draw(); });
+window.addEventListener("orientationchange", ()=>setTimeout(()=>{ fit(); draw(); }, 300));
 
 // Ansicht: Weltpunkt C landet bei (cx,cy), Maßstab s, Drehung rot (Weltwinkel, der nach +x zeigen soll)
 function makeView(cx,cy,s,rot,C){
@@ -780,8 +793,8 @@ document.addEventListener("keydown", e=>{ if(e.code==="Space" && e.target.tagNam
 
 // ---------- Ziehen von Mond und Erde ----------
 function pointerWorld(canvasKey, e){
-  const r = cv[canvasKey].getBoundingClientRect();
-  return views[canvasKey].inv(V(e.clientX-r.left, e.clientY-r.top));
+  const r = cv[canvasKey].getBoundingClientRect(), k = r.width/cv[canvasKey].clientWidth;
+  return views[canvasKey].inv(V((e.clientX-r.left)/k, (e.clientY-r.top)/k));
 }
 function attachDrag(key){
   const el = cv[key];
