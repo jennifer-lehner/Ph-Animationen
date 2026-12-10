@@ -86,7 +86,7 @@
   <section class="stage">
     <div class="view overview" id="vOver">
       <div class="vtitle">Überblick: Sonne, Erde und Mond (von oben)</div>
-      <div class="vnote">nicht maßstabsgetreu · Version 6</div>
+      <div class="vnote">nicht maßstabsgetreu</div>
       <canvas id="cOver" aria-label="Überblick über die Bahnen von Erde und Mond"></canvas>
     </div>
     <div class="col">
@@ -110,7 +110,7 @@
         <input type="range" id="speed" min="-2" max="2" step="0.01" value="0" aria-label="Geschwindigkeit">
         <div class="ticks"><span>langsam</span><span>normal</span><span>schnell</span></div>
       </div>
-      <div class="days">Vergangene Zeit:<br><b id="days">0 Tage</b></div>
+      <div class="days"><span id="daysLbl">Vergangene Zeit:</span><br><b id="days">0 Tage</b></div>
       <button class="roundbtn small resetbtn" id="btnReset" aria-label="Alles zurücksetzen">
         <svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="#1b2236" stroke-width="2.8" stroke-linecap="round"/><path d="M2.2 4.5 L5.6 10.2 L9.8 5.6 Z" fill="#1b2236"/></svg>
       </button>
@@ -645,12 +645,11 @@ function drawBlick(P, ev){
     const delta = wrapPi(Math.atan2(dM.y,dM.x) - Math.atan2(dS.y,dS.x));
     const visible = dot(dM,dS) > 0 && Math.abs(delta) < rhoS+rhoM;
     // Darstellung: Im Modell ist der Mond scheinbar deutlich größer als die Sonne (nicht maßstabsgetreu).
-    // Für die Ansicht wird er auf höchstens 6 % größer als die Sonne verkleinert; die Berührungspunkte
-    // (Beginn/Ende der Totalität, erster/letzter Kontakt) bleiben dabei erhalten.
+    // In der Ansicht haben Sonnen- und Mondscheibe deshalb feste Größen (Mond 6 % größer als die Sonne);
+    // die Berührungspunkte (erster/letzter Kontakt, Beginn/Ende der Totalität) bleiben dabei erhalten.
     const k = Rv/rhoS;
-    const ratio = rhoM/rhoS, ratioD = ratio>1 ? 1 + 0.06*Math.min(1,(ratio-1)/0.3) : ratio;
-    const Rm = Rv*ratioD, ad = Math.abs(delta);
-    const c2 = Math.abs(rhoM-rhoS), c1 = rhoM+rhoS, d2 = Math.abs(Rm-Rv), d1 = Rm+Rv;
+    const Rm = Rv*1.06, ad = Math.abs(delta);
+    const c2 = Math.max(0, rhoM-rhoS), c1 = rhoM+rhoS, d2 = Rm-Rv, d1 = Rm+Rv;
     let dd;
     if(ad <= c2) dd = c2>0 ? ad/c2*d2 : 0;
     else if(ad <= c1) dd = d2 + (ad-c2)/(c1-c2)*(d1-d2);
@@ -658,22 +657,25 @@ function drawBlick(P, ev){
     const mx = cx - Math.sign(delta)*dd;
     const cover = visible ? overlapArea(Rv,Rm,dd)/(Math.PI*Rv*Rv) : 0;
     const total = visible && rhoM>=rhoS && ad <= c2;
-    // Himmel wird erst kurz vor der Totalität richtig dunkel
-    const bright = total ? 0 : 1 - Math.pow(cover, 4);
-    const sky = (a,b2)=>Math.round(a + (b2-a)*bright);
-    const skyCol = `rgb(${sky(6,92)},${sky(9,156)},${sky(28,224)})`;
+    // Übergang: Je mehr die Sonne bedeckt ist, desto dunkler und rötlicher der Himmel; die Korona blendet langsam ein
+    const smooth = (e0,e1,x)=>{ const t=Math.max(0,Math.min(1,(x-e0)/(e1-e0))); return t*t*(3-2*t); };
+    const dark = smooth(0.55, 1.0, cover);          // Himmel: Tageslicht -> rötlich-dunkel
+    const cA = total ? 1 : smooth(0.85, 1.0, cover); // Sichtbarkeit der Korona
+    const mixc = (day, ecl)=>Math.round(day + (ecl-day)*dark);
+    const skyCol = `rgb(${mixc(92,36)},${mixc(156,15)},${mixc(224,5)})`;
     g.fillStyle = skyCol; g.fillRect(0,0,w,h);
-    if(total){
-      // Totalität: dunkler, rötlich-brauner Himmel und orange-rötlicher Strahlenkranz (Korona)
+    if(dark>0){
       const skyT = g.createRadialGradient(cx,cy,Rv,cx,cy,Math.max(w,h)*0.8);
-      skyT.addColorStop(0,"#4a1c06"); skyT.addColorStop(0.45,"#241004"); skyT.addColorStop(1,"#0b0502");
+      skyT.addColorStop(0,`rgba(74,28,6,${dark})`); skyT.addColorStop(0.45,`rgba(36,16,4,${dark*0.6})`); skyT.addColorStop(1,`rgba(11,5,2,${dark})`);
       g.fillStyle=skyT; g.fillRect(0,0,w,h);
+    }
+    if(cA>0){
+      g.save(); g.globalAlpha = cA;
       const cor = g.createRadialGradient(cx,cy,Rv*0.98,cx,cy,Rv*2.4);
       cor.addColorStop(0,"rgba(255,236,190,1)"); cor.addColorStop(0.08,"rgba(255,190,90,0.9)");
       cor.addColorStop(0.3,"rgba(235,120,30,0.45)"); cor.addColorStop(0.65,"rgba(170,70,15,0.15)"); cor.addColorStop(1,"rgba(120,40,5,0)");
       g.fillStyle=cor; g.beginPath(); g.arc(cx,cy,Rv*2.4,0,2*Math.PI); g.fill();
-      // feine Strahlen
-      g.save(); g.lineCap="round";
+      g.lineCap="round";
       for(let i=0;i<140;i++){
         const a = i*2.39996 + Math.sin(i*7.1)*0.05, f = Math.abs(Math.sin(i*12.9898)*43758.5453)%1;
         const r1 = Rv*1.0, r2 = Rv*(1.25 + 0.75*f);
@@ -683,13 +685,20 @@ function drawBlick(P, ev){
         g.beginPath(); g.moveTo(cx+Math.cos(a)*r1, cy+Math.sin(a)*r1); g.lineTo(cx+Math.cos(a)*r2, cy+Math.sin(a)*r2); g.stroke();
       }
       g.restore();
-    } else {
+    }
+    if(!total){
+      const glowA = (0.7*(1-dark)+0.1)*(1-cA);
       const glow = g.createRadialGradient(cx,cy,Rv,cx,cy,Rv*1.8);
-      glow.addColorStop(0,`rgba(255,240,170,${0.7*bright+0.1})`); glow.addColorStop(1,"rgba(255,240,170,0)");
+      glow.addColorStop(0,`rgba(255,240,170,${glowA})`); glow.addColorStop(1,"rgba(255,240,170,0)");
       g.fillStyle=glow; g.beginPath(); g.arc(cx,cy,Rv*1.8,0,2*Math.PI); g.fill();
       g.fillStyle="#ffe066"; g.beginPath(); g.arc(cx,cy,Rv,0,2*Math.PI); g.fill();
     }
-    if(visible){ g.fillStyle = total ? "#070201" : skyCol; g.beginPath(); g.arc(mx,cy,Rm,0,2*Math.PI); g.fill(); }
+    // Mondscheibe: immer gleich groß; vor dem hellen Himmel unsichtbar, vor der Sonne dunkel
+    if(visible){
+      const mc = (day, ecl)=>Math.round(day + (ecl-day)*cA);
+      g.fillStyle = total ? "#070201" : `rgb(${mc(mixc(92,36),7)},${mc(mixc(156,15),2)},${mc(mixc(224,5),1)})`;
+      g.beginPath(); g.arc(mx,cy,Rm,0,2*Math.PI); g.fill();
+    }
     let txt;
     if(total) txt = "Die Sonne ist ganz verdeckt. Man sieht die Korona.";
     else if(cover>0.005) txt = `Die Sonne ist zu etwa ${Math.round(cover*100)} % verdeckt.`;
@@ -806,6 +815,8 @@ function setMode(m){
   document.getElementById("mPhasen").classList.toggle("on", m==="phasen");
   document.getElementById("mPhasen").setAttribute("aria-pressed", m==="phasen");
   document.body.classList.toggle("phasen", m==="phasen");
+  // Bei den Finsternissen ist die Zeit im Modell nicht realistisch (Totalität dauert scheinbar Tage)
+  document.getElementById("daysLbl").textContent = m==="phasen" ? "Vergangene Zeit:" : "Vergangene Zeit (im Modell):";
   setStart(m); setPlaying(false);
 }
 document.getElementById("mMond").addEventListener("click", ()=>setMode("mond"));
