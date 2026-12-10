@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mond- und Sonnenfinsternis – Simulation</title>
+<style>
+  :root{
+    --bg:#05081a; --stage:#0a1130; --line:#26315e; --panel:#eef1f6; --panelText:#1b2236;
+    --accent:#2f6fde; --accent2:#ffc000; --muted:#5a6480;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:#fff;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  .app{display:grid;grid-template-columns:1fr 300px;gap:12px;height:100vh;padding:12px}
+  .stage{display:grid;grid-template-columns:1.3fr 1fr;grid-template-rows:1fr auto;gap:12px;min-height:0;min-width:0}
+  .col{display:grid;grid-template-rows:1.25fr 1fr;gap:12px;min-height:0}
+  .view{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--stage);min-height:0}
+  .view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+  .vtitle{position:absolute;left:12px;top:9px;z-index:2;font-size:14px;font-weight:600;color:#d7defc;pointer-events:none;
+    text-shadow:0 1px 3px #000}
+  .vnote{position:absolute;right:12px;bottom:8px;z-index:2;font-size:12px;color:#9aa6d6;pointer-events:none}
+  .vcap{position:absolute;left:0;right:0;bottom:8px;z-index:2;text-align:center;font-size:13px;color:#e8ecff;pointer-events:none;
+    text-shadow:0 1px 3px #000;padding:0 8px}
+  .vcap .warn{color:#ff8080;font-size:11.5px;display:block;margin-top:2px}
+
+  .timebar{grid-column:1 / span 2;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    background:var(--panel);color:var(--panelText);border-radius:14px;padding:10px 16px}
+  .roundbtn{width:58px;height:58px;border-radius:50%;border:2px solid #b8c0d4;
+    background:radial-gradient(circle at 35% 30%,#ffffff,#d5dbe8);display:flex;align-items:center;justify-content:center;cursor:pointer;
+    box-shadow:0 2px 4px rgba(0,0,0,.25);touch-action:manipulation}
+  .roundbtn.small{width:44px;height:44px}
+  .roundbtn:active{transform:translateY(1px);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .roundbtn svg{display:block}
+  .resetbtn{background:radial-gradient(circle at 35% 30%,#ffe9b0,#f3b63c);border-color:#cf9420}
+  .speed{display:flex;flex-direction:column;gap:2px;min-width:240px;flex:1}
+  .speed .lbl{font-weight:600;font-size:14px;display:flex;justify-content:space-between}
+  .speed .ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .days{font-size:14px;min-width:150px}
+  .days b{font-variant-numeric:tabular-nums}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;background:transparent;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;background:#9aa3b8;border-radius:3px}
+  input[type=range]::-moz-range-track{height:6px;background:#9aa3b8;border-radius:3px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:30px;margin-top:-12px;border-radius:6px;
+    background:linear-gradient(#5b93f0,#2f6fde);border:1px solid #1f4fa8}
+  input[type=range]::-moz-range-thumb{width:22px;height:30px;border-radius:6px;background:linear-gradient(#5b93f0,#2f6fde);border:1px solid #1f4fa8}
+
+  .side{display:flex;flex-direction:column;gap:12px;overflow-y:auto;min-height:0}
+  .panel{background:var(--panel);color:var(--panelText);border-radius:14px;padding:12px 14px}
+  .panel h2{font-size:15px;margin:0 0 8px 0}
+  .modebtn{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;margin:6px 0;padding:6px 10px;font-size:15px;font-weight:600;
+    border:2px solid #c3cada;border-radius:10px;background:#fff;color:var(--panelText);cursor:pointer;text-align:left;touch-action:manipulation}
+  .modebtn.on{border-color:var(--accent);background:#e2ecff;box-shadow:inset 0 0 0 1px var(--accent)}
+  .modebtn svg{flex:none}
+  .chk{display:flex;align-items:center;gap:10px;min-height:38px;font-size:14.5px;cursor:pointer}
+  .chk input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin:0}
+  .sw{width:26px;height:14px;border-radius:3px;flex:none;border:1px solid #777}
+  .sw.ray{height:0;border:none;border-top:3px solid #e0a800}
+  .status{font-size:14.5px;line-height:1.4}
+  .status .head{font-weight:700;margin-bottom:4px}
+  .status.hot{animation:flash 1.2s ease-out}
+  @keyframes flash{0%{background:#ffe48a}100%{background:var(--panel)}}
+  .phase{margin-top:6px;font-size:14px;color:var(--muted)}
+  .hint{font-size:12.5px;line-height:1.35;color:#3d4660}
+  body.phasen .ecl{display:none}
+  .tip{font-size:12.5px;color:var(--muted);margin-top:4px}
+
+  @media (max-width:1100px), (orientation:portrait){
+    .app{grid-template-columns:1fr;height:auto}
+    .stage{grid-template-columns:1fr;grid-template-rows:auto}
+    .col{grid-template-rows:auto auto}
+    .overview{height:min(92vw,620px)}
+    .lupe{height:min(60vw,400px)}
+    .blick{height:min(52vw,330px)}
+    .timebar{grid-column:1}
+    .side{display:contents}
+    .side .panel{order:1}
+    .side .panel.modepanel{order:-1}
+    .app > .stage{order:0}
+  }
+</style>
+</head>
+<body>
+<main class="app">
+  <section class="stage">
+    <div class="view overview" id="vOver">
+      <div class="vtitle">Überblick: Sonne, Erde und Mond (von oben)</div>
+      <div class="vnote">nicht maßstabsgetreu</div>
+      <canvas id="cOver" aria-label="Überblick über die Bahnen von Erde und Mond"></canvas>
+    </div>
+    <div class="col">
+      <div class="view lupe" id="vLupe">
+        <div class="vtitle" id="lupeTitle">Lupe: Erde und Mond</div>
+        <canvas id="cLupe" aria-label="Vergrößerte Ansicht von Erde und Mond mit Schatten"></canvas>
+      </div>
+      <div class="view blick" id="vBlick">
+        <div class="vtitle" id="blickTitle">Blick von der Erde zum Mond</div>
+        <canvas id="cBlick" aria-label="So sieht man es von der Erde aus"></canvas>
+        <div class="vcap" id="blickCap"></div>
+      </div>
+    </div>
+    <div class="timebar">
+      <button class="roundbtn" id="btnPlay" aria-label="Start/Pause"></button>
+      <button class="roundbtn small" id="btnStep" aria-label="Einen Tag weiter">
+        <svg width="22" height="22" viewBox="0 0 22 22"><path d="M4 3 L14 11 L4 19 Z" fill="#1b2236"/><rect x="15" y="3" width="3.5" height="16" fill="#1b2236"/></svg>
+      </button>
+      <div class="speed">
+        <div class="lbl"><span>Geschwindigkeit der Umläufe</span><span id="speedVal">× 1,0</span></div>
+        <input type="range" id="speed" min="-2" max="2" step="0.01" value="0" aria-label="Geschwindigkeit">
+        <div class="ticks"><span>langsam</span><span>normal</span><span>schnell</span></div>
+      </div>
+      <div class="days">Vergangene Zeit:<br><b id="days">0 Tage</b></div>
+      <button class="roundbtn small resetbtn" id="btnReset" aria-label="Alles zurücksetzen">
+        <svg width="24" height="24" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="#1b2236" stroke-width="2.8" stroke-linecap="round"/><path d="M2.2 4.5 L5.6 10.2 L9.8 5.6 Z" fill="#1b2236"/></svg>
+      </button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel modepanel">
+      <h2>Was möchtest du sehen?</h2>
+      <button class="modebtn" id="mPhasen" aria-pressed="false">
+        <svg width="56" height="26" viewBox="0 0 56 26"><circle cx="8" cy="13" r="7" fill="#ddd"/><circle cx="28" cy="13" r="7" fill="#3b3d45"/><path d="M28 6 A7 7 0 0 1 28 20 Z" fill="#ddd"/><circle cx="48" cy="13" r="7" fill="#3b3d45"/><path d="M48 6 A7 7 0 0 1 48 20 A4 7 0 0 0 48 6 Z" fill="#ddd"/></svg>
+        Mondphasen
+      </button>
+      <button class="modebtn" id="mMond" aria-pressed="false">
+        <svg width="56" height="26" viewBox="0 0 56 26"><circle cx="7" cy="13" r="6" fill="#ffc000"/><circle cx="31" cy="13" r="6" fill="#2e86c1"/><circle cx="49" cy="13" r="3.5" fill="#999"/></svg>
+        Mondfinsternis
+      </button>
+      <button class="modebtn" id="mSonne" aria-pressed="false">
+        <svg width="56" height="26" viewBox="0 0 56 26"><circle cx="7" cy="13" r="6" fill="#ffc000"/><circle cx="30" cy="13" r="3.5" fill="#999"/><circle cx="47" cy="13" r="6" fill="#2e86c1"/></svg>
+        Sonnenfinsternis
+      </button>
+    </div>
+
+    <div class="panel status" id="statusPanel">
+      <div class="head" id="statusHead">–</div>
+      <div id="statusText">–</div>
+      <div class="phase" id="phaseText">Mondphase: –</div>
+    </div>
+
+    <div class="panel">
+      <h2>Anzeigen</h2>
+      <label class="chk ecl"><input type="checkbox" id="cRays" checked><span class="sw ray"></span>Randstrahlen</label>
+      <label class="chk ecl"><input type="checkbox" id="cCore" checked><span class="sw" style="background:#111"></span>Kernschatten</label>
+      <label class="chk ecl"><input type="checkbox" id="cPen" checked><span class="sw" style="background:#9a9eb0"></span>Übergangsschatten</label>
+      <label class="chk"><input type="checkbox" id="cOrbit" checked><span class="sw" style="border:1px dashed #8a93b8;background:none"></span>Bahnen</label>
+      <label class="chk"><input type="checkbox" id="cLabels" checked><span class="sw" style="border:none;font-size:12px;font-weight:700;width:26px;text-align:center">Aa</span>Beschriftungen</label>
+      <label class="chk ecl"><input type="checkbox" id="cStop" checked><span class="sw" style="border:none;width:26px;height:18px"><svg width="26" height="18" viewBox="0 0 26 18"><rect x="7" y="2" width="4" height="14" rx="1" fill="#1b2236"/><rect x="15" y="2" width="4" height="14" rx="1" fill="#1b2236"/></svg></span>Bei Finsternis anhalten</label>
+      <div class="tip">Tipp: Du kannst den Mond (und im Überblick auch die Erde) mit dem Finger oder der Maus verschieben.</div>
+    </div>
+
+  </aside>
+</main>
+
+<script>
+(() => {
+"use strict";
+// ---------- Modellgrößen (Weltkoordinaten, nicht maßstabsgetreu) ----------
+const R_S = 48, D_SE = 270, R_E = 28, A_M = 66, R_M = 12;
+const W_E = 2*Math.PI/365.25;   // Winkelgeschwindigkeit Erde (rad pro Tag)
+const W_M = 2*Math.PI/27.32;    // Winkelgeschwindigkeit Mond um die Erde (siderisch)
+const INC = 5*Math.PI/180;       // Neigung der Mondbahn gegen die Erdbahnebene
+// Tage pro Sekunde bei Geschwindigkeit x1 (normal): Finsternisse langsamer, damit man den Schattendurchgang verfolgen kann
+const DAYS_PER_SEC = {phasen:1, mond:0.25, sonne:0.25};
+const COL = {sun:"#ffc000", earthLit:"#2e86c1", earthDark:"#0e2a44", moonLit:"#d6d6d6", moonDark:"#3b3d45",
+             ray:"#ffd23f", core:"rgba(0,0,0,0.88)", pen:"rgba(0,0,0,0.36)", orbit:"rgba(150,165,220,0.55)"};
+
+const st = {
+  t:0, thE0:0, thM0:0, playing:true, speed:1, mode:"mond",
+  show:{rays:true, core:true, pen:true, orbit:true, labels:true, stop:true},
+  lastEclipseFlag:"", dragging:null, resumeAfterDrag:false
+};
+// Bei 0 Tagen steht die Erde in allen drei Animationen rechts von der Sonne
+const START = { mond:{thE:0, phi:-0.75}, sonne:{thE:0, phi:Math.PI-0.75}, phasen:{thE:0, phi:Math.PI} };
+// Knotenlinie der Mondbahn (fest im Raum): beim Start (Neumond) steht der Mond deutlich oberhalb der Erdbahnebene
+const NODE = START.phasen.thE + Math.PI - 1.1;
+
+// ---------- Vektorhilfen ----------
+const V = (x,y)=>({x,y});
+const add=(a,b)=>V(a.x+b.x,a.y+b.y), sub=(a,b)=>V(a.x-b.x,a.y-b.y), mul=(a,k)=>V(a.x*k,a.y*k);
+const dot=(a,b)=>a.x*b.x+a.y*b.y, len=a=>Math.hypot(a.x,a.y), norm=a=>mul(a,1/len(a));
+const wrapPi = a => { a = (a+Math.PI)%(2*Math.PI); if(a<0)a+=2*Math.PI; return a-Math.PI; };
+
+// ---------- Bahnen ----------
+function angles(t){ return {thE: st.thE0 + W_E*t, thM: st.thM0 + W_M*t}; }
+function positions(t){
+  const {thE, thM} = angles(t);
+  const S = V(0,0);
+  const E = V(D_SE*Math.cos(thE), -D_SE*Math.sin(thE));       // Bildschirm-y nach unten -> Umlauf gegen den Uhrzeigersinn
+  const M = add(E, V(A_M*Math.cos(thM), -A_M*Math.sin(thM)));
+  return {S,E,M, phi: wrapPi(thM-thE), thE, thM};
+}
+function setStart(mode){
+  st.t = 0;
+  st.thE0 = START[mode].thE;
+  st.thM0 = START[mode].thE + START[mode].phi;
+}
+
+// ---------- Schattengeometrie mit Randstrahlen ----------
+// Lichtquelle S (Radius rs), schattenwerfender Körper B (Radius rb), far = Länge hinter B (entlang der Achse)
+function shadow(S, rs, B, rb, far){
+  const d = len(sub(B,S)), u = norm(sub(B,S)), n = V(-u.y, u.x);
+  const sb = (rs-rb)/d, cb = Math.sqrt(1-sb*sb);
+  const sg = (rs+rb)/d, cg = Math.sqrt(1-sg*sg);
+  const ext = (p0,p1) => { const v = norm(sub(p1,p0)); const s=(far - dot(sub(p1,B),u))/dot(v,u); return add(p1, mul(v,s)); };
+  const outer = [], inner = [];
+  for(const sgn of [1,-1]){
+    const q = add(mul(n, sgn*cb), mul(u, sb));
+    const Ts = add(S, mul(q, rs)), Tb = add(B, mul(q, rb));
+    outer.push({sgn, Ts, Tb, end: ext(Ts,Tb)});
+    const q2 = add(mul(n, sgn*cg), mul(u, sg));
+    const Ts2 = add(S, mul(q2, rs)), Tb2 = sub(B, mul(q2, rb));
+    inner.push({sgn, Ts:Ts2, Tb:Tb2, end: ext(Ts2,Tb2)});
+  }
+  const L = rb*d/(rs-rb);                          // Länge des Kernschattens (Spitze)
+  const apex = add(B, mul(u, L));
+  let core;
+  if (L < far) core = [outer[0].Tb, apex, outer[1].Tb];
+  else core = [outer[0].Tb, outer[0].end, outer[1].end, outer[1].Tb];
+  // Übergangsschatten wird von den beiden sich kreuzenden Randstrahlen begrenzt
+  const pen = [inner[1].Tb, inner[1].end, inner[0].end, inner[0].Tb];
+  return {u, n, d, L, apex, core, pen, outer, inner, B, rb, far};
+}
+
+// ---------- Geometrie-Tests ----------
+function pointInPoly(p, poly){
+  let inside=false;
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+    const a=poly[i], b=poly[j];
+    if(((a.y>p.y)!==(b.y>p.y)) && (p.x < (b.x-a.x)*(p.y-a.y)/(b.y-a.y)+a.x)) inside=!inside;
+  }
+  return inside;
+}
+function segDist(p,a,b){
+  const ab=sub(b,a); let t=dot(sub(p,a),ab)/dot(ab,ab); t=Math.max(0,Math.min(1,t));
+  return len(sub(p, add(a, mul(ab,t))));
+}
+function polyEdgeDist(p,poly){ let m=Infinity; for(let i=0;i<poly.length;i++) m=Math.min(m, segDist(p,poly[i],poly[(i+1)%poly.length])); return m; }
+function circleInPoly(c,r,poly){ return pointInPoly(c,poly) && polyEdgeDist(c,poly)>=r; }
+function circleHitsPoly(c,r,poly){ return pointInPoly(c,poly) || polyEdgeDist(c,poly)<r; }
+// Strahl p0->p1 (verlängert bis end): trifft er Kreis (c,r)? Rückgabe: Trefferpunkt oder null
+function rayHitCircle(p0, end, c, r, minAlong){
+  const v = norm(sub(end,p0)), f = sub(p0,c);
+  const b = dot(f,v), cc = dot(f,f)-r*r, disc = b*b-cc;
+  if(disc<0) return null;
+  const s = -b - Math.sqrt(disc);
+  if(s < minAlong || s > len(sub(end,p0))) return null;
+  return add(p0, mul(v,s));
+}
+// Überlappungsfläche zweier Kreise
+function overlapArea(r1,r2,d){
+  if(d >= r1+r2) return 0;
+  if(d <= Math.abs(r1-r2)) return Math.PI*Math.min(r1,r2)**2;
+  const a = r1*r1*Math.acos((d*d+r1*r1-r2*r2)/(2*d*r1));
+  const b = r2*r2*Math.acos((d*d+r2*r2-r1*r1)/(2*d*r2));
+  const c = 0.5*Math.sqrt((-d+r1+r2)*(d+r1-r2)*(d-r1+r2)*(d+r1+r2));
+  return a+b-c;
+}
+
+// ---------- Auswertung des aktuellen Zustands ----------
+function evaluate(P){
+  const res = {P};
+  if(st.mode==="phasen"){ res.kind="keine"; res.sh=null; return res; }
+  if(st.mode==="mond"){
+    const far = A_M + R_M + 110;
+    const sh = shadow(P.S, R_S, P.E, R_E, far);
+    res.sh = sh; res.caster = P.E; res.rc = R_E; res.recv = P.M; res.rr = R_M;
+    const behind = dot(sub(P.M,P.E), sh.u) > 0;
+    if(behind && circleInPoly(P.M,R_M,sh.core)) res.kind="total";
+    else if(behind && circleHitsPoly(P.M,R_M,sh.core)) res.kind="partiell";
+    else if(behind && circleHitsPoly(P.M,R_M,sh.pen)) res.kind="uebergang";
+    else res.kind="keine";
+  } else {
+    const uM = norm(sub(P.M,P.S));
+    const far = Math.max(10, dot(sub(P.E,P.M), uM) + R_E + 50);  // Schatten über die Erde hinaus
+    const sh = shadow(P.S, R_S, P.M, R_M, far);
+    res.sh = sh; res.caster = P.M; res.rc = R_M; res.recv = P.E; res.rr = R_E;
+    const front = dot(sub(P.E,P.M), sh.u) > 0;
+    if(front && circleHitsPoly(P.E,R_E,sh.core)) res.kind="total";
+    else if(front && circleHitsPoly(P.E,R_E,sh.pen)) res.kind="partiell";
+    else res.kind="keine";
+  }
+  return res;
+}
+
+function phaseName(phi){
+  // phi = 0: Vollmond, phi = ±pi: Neumond; phi steigt mit der Zeit
+  const p = ((phi%(2*Math.PI))+2*Math.PI)%(2*Math.PI);   // 0..2pi
+  const deg = p*180/Math.PI, tol = 14;
+  if(deg<tol || deg>360-tol) return "Vollmond";
+  if(Math.abs(deg-180)<tol) return "Neumond";
+  if(Math.abs(deg-270)<tol) return "zunehmender Halbmond";
+  if(Math.abs(deg-90)<tol) return "abnehmender Halbmond";
+  if(deg>180 && deg<270) return "zunehmende Sichel";
+  if(deg>270) return "zunehmender Mond";
+  if(deg<90) return "abnehmender Mond";
+  return "abnehmende Sichel";
+}
+
+// ---------- Canvas-Verwaltung ----------
+const cv = {over:document.getElementById("cOver"), lupe:document.getElementById("cLupe"), blick:document.getElementById("cBlick")};
+const ctx = {over:cv.over.getContext("2d"), lupe:cv.lupe.getContext("2d"), blick:cv.blick.getContext("2d")};
+const size = {};
+function fit(){
+  const dpr = Math.min(window.devicePixelRatio||1, 2.5);
+  for(const k in cv){
+    const r = cv[k].getBoundingClientRect();
+    size[k] = {w:r.width, h:r.height, dpr};
+    cv[k].width = Math.max(1,Math.round(r.width*dpr)); cv[k].height = Math.max(1,Math.round(r.height*dpr));
+  }
+}
+new ResizeObserver(()=>{fit(); draw();}).observe(document.querySelector(".app"));
+
+// Ansicht: Weltpunkt C landet bei (cx,cy), Maßstab s, Drehung rot (Weltwinkel, der nach +x zeigen soll)
+function makeView(cx,cy,s,rot,C){
+  const co=Math.cos(-rot), si=Math.sin(-rot);
+  return {
+    cx,cy,s,rot,C,
+    apply(g){ g.translate(cx,cy); g.scale(s,s); g.rotate(-rot); g.translate(-C.x,-C.y); },
+    map(p){ const x=p.x-C.x, y=p.y-C.y; return V(cx+s*(co*x-si*y), cy+s*(si*x+co*y)); },
+    inv(q){ const x=(q.x-cx)/s, y=(q.y-cy)/s; return V(C.x+co*x+si*y, C.y-si*x+co*y); }
+  };
+}
+let views = {};
+
+function overviewView(){
+  const {w,h} = size.over; const s = Math.min(w,h)/2/(D_SE+A_M+R_M+22);
+  return makeView(w/2, h/2+8, s, 0, V(0,0));
+}
+function lupeView(P){
+  const {w,h} = size.lupe;
+  const u = norm(sub(P.E,P.S));
+  const s = Math.min(w/300, (h-30)/165);
+  const C = st.mode==="mond" ? add(P.E, mul(u, 30)) : sub(P.E, mul(u, 22));
+  return makeView(w/2, h/2+10, s, Math.atan2(u.y,u.x), C);
+}
+
+// ---------- Zeichnen ----------
+function drawBg(g,w,h){
+  g.fillStyle = "#0a1130"; g.fillRect(0,0,w,h);
+}
+function drawSunlight(g, P, view){
+  const R = D_SE + A_M + 120;
+  const gr = g.createRadialGradient(P.S.x,P.S.y,R_S, P.S.x,P.S.y,R);
+  gr.addColorStop(0,"rgba(255,205,90,0.38)");
+  gr.addColorStop(0.45,"rgba(255,200,80,0.20)");
+  gr.addColorStop(1,"rgba(255,190,60,0.06)");
+  g.fillStyle = gr;
+  const big = 4000/view.s;
+  g.fillRect(P.S.x-big, P.S.y-big, 2*big, 2*big);
+}
+function drawSun(g,P){
+  const glow = g.createRadialGradient(P.S.x,P.S.y,R_S*0.9,P.S.x,P.S.y,R_S*1.6);
+  glow.addColorStop(0,"rgba(255,210,80,0.6)"); glow.addColorStop(1,"rgba(255,210,80,0)");
+  g.fillStyle=glow; g.beginPath(); g.arc(P.S.x,P.S.y,R_S*1.6,0,2*Math.PI); g.fill();
+  const gr = g.createRadialGradient(P.S.x-R_S*0.25,P.S.y-R_S*0.25,R_S*0.1,P.S.x,P.S.y,R_S);
+  gr.addColorStop(0,"#fff6c8"); gr.addColorStop(0.55,"#ffd23f"); gr.addColorStop(1,"#ffb000");
+  g.fillStyle=gr; g.beginPath(); g.arc(P.S.x,P.S.y,R_S,0,2*Math.PI); g.fill();
+}
+function drawBody(g, c, r, S, lit, dark, px){
+  g.fillStyle = dark; g.beginPath(); g.arc(c.x,c.y,r,0,2*Math.PI); g.fill();
+  const a = Math.atan2(S.y-c.y, S.x-c.x);
+  g.fillStyle = lit; g.beginPath(); g.arc(c.x,c.y,r,a-Math.PI/2,a+Math.PI/2); g.closePath(); g.fill();
+  g.strokeStyle = "rgba(255,255,255,0.55)"; g.lineWidth = 1.2*px; g.beginPath(); g.arc(c.x,c.y,r,0,2*Math.PI); g.stroke();
+}
+function polyPath(g, poly){ g.beginPath(); g.moveTo(poly[0].x,poly[0].y); for(let i=1;i<poly.length;i++) g.lineTo(poly[i].x,poly[i].y); g.closePath(); }
+
+function drawArrowHead(g, p, dir, size){
+  const n = V(-dir.y, dir.x);
+  g.beginPath();
+  g.moveTo(p.x+dir.x*size, p.y+dir.y*size);
+  g.lineTo(p.x-dir.x*size*0.6+n.x*size*0.7, p.y-dir.y*size*0.6+n.y*size*0.7);
+  g.lineTo(p.x-dir.x*size*0.6-n.x*size*0.7, p.y-dir.y*size*0.6-n.y*size*0.7);
+  g.closePath(); g.fill();
+}
+
+function drawScene(g, view, P, ev, which){
+  const px = 1/view.s;        // 1 Bildschirmpixel in Welteinheiten
+  g.save(); view.apply(g);
+  drawSunlight(g,P,view);
+  // Bahnen
+  if(st.show.orbit){
+    g.setLineDash([6*px,6*px]); g.strokeStyle = COL.orbit; g.lineWidth = 1.3*px;
+    g.beginPath(); g.arc(P.S.x,P.S.y,D_SE,0,2*Math.PI); g.stroke();
+    g.beginPath(); g.arc(P.E.x,P.E.y,A_M,0,2*Math.PI); g.stroke();
+    g.setLineDash([]);
+  }
+  if(st.mode==="phasen"){
+    drawBody(g,P.M,R_M,P.S,COL.moonLit,COL.moonDark,px);
+    drawBody(g,P.E,R_E,P.S,COL.earthLit,COL.earthDark,px);
+    drawSun(g,P); g.restore(); return;
+  }
+  const sh = ev.sh;
+  const mond = st.mode==="mond";
+  // Empfänger (wird vom Schatten getroffen) zuerst
+  if(mond) drawBody(g,P.M,R_M,P.S,COL.moonLit,COL.moonDark,px);
+  else     drawBody(g,P.E,R_E,P.S,COL.earthLit,COL.earthDark,px);
+  // Schatten
+  // Schatten laufen am Ende weich aus (kein harter Abbruch)
+  const fade = (a)=>{ const p0 = add(sh.B, mul(sh.u, sh.far-55)), p1 = add(sh.B, mul(sh.u, sh.far));
+    const lg = g.createLinearGradient(p0.x,p0.y,p1.x,p1.y); lg.addColorStop(0,`rgba(0,0,0,${a})`); lg.addColorStop(1,"rgba(0,0,0,0)"); return lg; };
+  if(st.show.pen){ g.fillStyle = fade(0.36); polyPath(g, sh.pen); g.fill(); }
+  if(st.show.core){ g.fillStyle = fade(0.88); polyPath(g, sh.core); g.fill(); }
+  // Blutmond: rötliches Licht im Kernschatten (nur auf dem Mond)
+  if(mond && st.show.core && (ev.kind==="total"||ev.kind==="partiell")){
+    g.save(); g.beginPath(); g.arc(P.M.x,P.M.y,R_M,0,2*Math.PI); g.clip();
+    polyPath(g, sh.core); g.fillStyle="rgba(190,55,20,0.55)"; g.fill(); g.restore();
+  }
+  // Schattenwerfer
+  if(mond) drawBody(g,P.E,R_E,P.S,COL.earthLit,COL.earthDark,px);
+  else     drawBody(g,P.M,R_M,P.S,COL.moonLit,COL.moonDark,px);
+  // Randstrahlen
+  if(st.show.rays){
+    g.strokeStyle = COL.ray; g.fillStyle = COL.ray; g.lineWidth = (which==="lupe"?1.8:1.3)*px;
+    for(const r of [...sh.outer, ...sh.inner]){
+      let end = r.end;
+      const hit = rayHitCircle(r.Ts, r.end, ev.recv, ev.rr, len(sub(r.Tb,r.Ts))+0.5);
+      if(hit) end = hit;
+      g.beginPath(); g.moveTo(r.Ts.x,r.Ts.y); g.lineTo(end.x,end.y); g.stroke();
+      // Pfeilspitzen (Lichtrichtung)
+      const dir = norm(sub(r.Tb,r.Ts));
+      const mid = add(r.Ts, mul(sub(r.Tb,r.Ts), 0.55));
+      drawArrowHead(g, mid, dir, (which==="lupe"?6:5)*px);
+      if(which==="lupe"){ const m2 = add(r.Tb, mul(sub(end,r.Tb),0.5)); if(len(sub(end,r.Tb))>30*px) drawArrowHead(g, m2, dir, 6*px); }
+    }
+  }
+  drawSun(g,P);
+  g.restore();
+}
+
+function label(g, p, text, opts={}){
+  g.save();
+  g.font = `${opts.bold?"700 ":"600 "}${opts.size||13}px system-ui,-apple-system,Segoe UI,Arial,sans-serif`;
+  g.textAlign = opts.align||"center"; g.textBaseline = "middle";
+  if(opts.stroke!==false){ g.lineWidth = 3.5; g.strokeStyle = "rgba(0,0,0,0.85)"; g.lineJoin="round"; g.strokeText(text,p.x,p.y); }
+  g.fillStyle = opts.color||"#fff"; g.fillText(text,p.x,p.y);
+  g.restore();
+}
+function leader(g, a, b){
+  g.save(); g.strokeStyle="rgba(255,255,255,0.8)"; g.lineWidth=1.2;
+  g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke();
+  g.fillStyle="#fff"; g.beginPath(); g.arc(b.x,b.y,2.4,0,2*Math.PI); g.fill(); g.restore();
+}
+
+function drawOverview(P, ev){
+  const g = ctx.over, {w,h,dpr} = size.over;
+  g.setTransform(dpr,0,0,dpr,0,0); drawBg(g,w,h);
+  const view = overviewView(); views.over = view;
+  drawScene(g, view, P, ev, "over");
+  if(st.show.labels){
+    const s = view.s;
+    label(g, view.map(P.S), "Sonne", {bold:true, size:14, color:"#4a3200", stroke:false});
+    const eS = view.map(P.E), mS = view.map(P.M);
+    const awayE = norm(sub(P.E,P.M));   // Erde-Beschriftung auf der dem Mond abgewandten Seite
+    label(g, add(eS, mul(awayE, R_E*s+18)), "Erde", {bold:true});
+    const awayM = norm(sub(P.M,P.E));
+    label(g, add(mS, mul(awayM, R_M*s+14)), "Mond", {size:12});
+  }
+}
+
+// ---------- Seitenansicht: Neigung der Mondbahn ----------
+function moonLatitude(P){ return Math.asin(Math.sin(INC)*Math.sin(P.thM - NODE)); }   // Winkel über/unter der Erdbahnebene
+function drawSide(P){
+  const g = ctx.lupe, {w,h,dpr} = size.lupe;
+  g.setTransform(dpr,0,0,dpr,0,0); drawBg(g,w,h);
+  const cx = w/2, cy = h/2 + 8, a = Math.min(w*0.40, h*1.2);
+  const rE = Math.max(10, a*0.10), rM = Math.max(4, a*0.035);
+  const psi = P.thM - NODE;
+  // Blick entlang der Knotenlinie: Mond bewegt sich scheinbar auf einer um 5° geneigten Linie
+  const mx = cx + a*Math.sin(psi)*Math.cos(INC), my = cy - a*Math.sin(psi)*Math.sin(INC);
+  const front = Math.cos(psi) > 0;
+  const L = Math.min(w*0.48, a*1.25);
+  // Erdbahnebene
+  g.strokeStyle="rgba(150,165,220,0.85)"; g.lineWidth=1.6; g.setLineDash([7,6]);
+  g.beginPath(); g.moveTo(cx-L,cy); g.lineTo(cx+L,cy); g.stroke(); g.setLineDash([]);
+  // Mondbahn (Kante, um 5° geneigt)
+  g.strokeStyle="rgba(230,230,230,0.9)"; g.lineWidth=1.6;
+  g.beginPath(); g.moveTo(cx-L*Math.cos(INC), cy+L*Math.sin(INC)); g.lineTo(cx+L*Math.cos(INC), cy-L*Math.sin(INC)); g.stroke();
+  // Winkelbogen 5°
+  const ra = L*0.92;
+  g.strokeStyle="#ffd23f"; g.lineWidth=2;
+  g.beginPath(); g.arc(cx,cy,ra,-INC,0); g.stroke();
+  label(g, V(cx+ra+16, cy-ra*Math.sin(INC/2)), "5°", {bold:true, color:"#ffd23f", size:14});
+  // Abstand des Mondes zur Erdbahnebene
+  if(Math.abs(my-cy)>1.5){ g.strokeStyle="rgba(255,210,63,0.9)"; g.lineWidth=1.2; g.setLineDash([3,3]);
+    g.beginPath(); g.moveTo(mx,cy); g.lineTo(mx,my); g.stroke(); g.setLineDash([]); }
+  const drawEarth = ()=>{ g.fillStyle=COL.earthLit; g.beginPath(); g.arc(cx,cy,rE,0,2*Math.PI); g.fill();
+    g.strokeStyle="rgba(255,255,255,0.6)"; g.lineWidth=1.2; g.stroke(); };
+  const drawMoon = ()=>{ g.fillStyle=COL.moonLit; g.beginPath(); g.arc(mx,my,rM,0,2*Math.PI); g.fill();
+    g.strokeStyle="rgba(255,255,255,0.6)"; g.lineWidth=1; g.stroke(); };
+  if(front){ drawEarth(); drawMoon(); } else { drawMoon(); drawEarth(); }
+  if(st.show.labels){
+    label(g, V(cx, cy+rE+14), "Erde", {bold:true});
+    label(g, V(mx, my-rM-11), "Mond", {size:12});
+    const xl = L*0.55;
+    label(g, V(cx-xl, cy+xl*Math.sin(INC)+16), "Erdbahnebene", {size:12, color:"#c3cdf5"});
+    label(g, V(cx-xl, cy+xl*Math.sin(INC)-16), "Mondbahn", {size:12});
+  }
+  g.save(); g.fillStyle="#9aa6d6"; g.font="12px system-ui,Arial,sans-serif"; g.textAlign="right"; g.textBaseline="alphabetic";
+  g.fillText("Neigung 5° echt, Größen nicht maßstabsgetreu", w-10, h-10); g.restore();
+}
+
+function drawLupe(P, ev){
+  if(st.mode==="phasen"){ views.lupe = null; document.getElementById("lupeTitle").textContent = "Seitenansicht: Neigung der Mondbahn"; drawSide(P); return; }
+  document.getElementById("lupeTitle").textContent = "Lupe: Erde und Mond";
+  const g = ctx.lupe, {w,h,dpr} = size.lupe;
+  g.setTransform(dpr,0,0,dpr,0,0); drawBg(g,w,h);
+  const view = lupeView(P); views.lupe = view;
+  drawScene(g, view, P, ev, "lupe");
+  // Hinweis auf die Sonne links
+  g.save(); g.fillStyle="rgba(255,210,63,0.95)";
+  g.font="600 12px system-ui,Arial,sans-serif"; g.textAlign="left"; g.textBaseline="middle";
+  g.fillText("← zur Sonne", 10, h-14); g.restore();
+  if(!st.show.labels) return;
+  const s = view.s, sh = ev.sh;
+  const eS = view.map(P.E), mS = view.map(P.M);
+  label(g, eS, "Erde", {bold:true});
+  if(st.mode==="mond") label(g, add(mS, V(0, -(R_M*s+12))), "Mond", {size:12});
+  else label(g, add(mS, V(-(R_M*s+8), 0)), "Mond", {size:12, align:"right"});
+  // Schattenbeschriftungen
+  const B = ev.caster;
+  const ax = (x)=> add(B, mul(sh.u, x));
+  if(st.mode==="mond"){
+    const xC = A_M + R_M + 30, xP = A_M + R_M + 60;
+    if(st.show.core){ label(g, view.map(ax(xC+22)), "Kernschatten", {size:12}); }
+    if(st.show.pen){
+      const rp = R_E + xP*(R_S+R_E)/sh.d, rcx = R_E - xP*(R_S-R_E)/sh.d;
+      const pnt = add(ax(xP), mul(sh.n, -(rp+rcx)/2));
+      const a = view.map(pnt); label(g, add(a,V(0,0)), "Übergangsschatten", {size:12});
+    }
+  } else {
+    if(st.show.core){
+      const anchor = view.map(ax(Math.min(sh.L*0.45, 18)));
+      const tpos = add(anchor, V(-10, 46));
+      leader(g, add(tpos,V(0,-8)), anchor); label(g, tpos, "Kernschatten", {size:12});
+    }
+    if(st.show.pen){
+      const xP = 20, rp = R_M + xP*(R_S+R_M)/sh.d;
+      const anchor = view.map(add(ax(xP), mul(sh.n, -(rp*0.75))));
+      const tpos = add(anchor, V(-20, -30));
+      leader(g, add(tpos,V(0,8)), anchor); label(g, tpos, "Übergangsschatten", {size:12});
+    }
+  }
+}
+
+// ---------- Blick von der Erde ----------
+const stars = Array.from({length:60},(_,i)=>({x:(Math.sin(i*12.9898)*43758.5453)%1, y:(Math.sin(i*78.233)*12345.678)%1, r:0.5+((i*37)%10)/12}));
+function drawStars(g,w,h,alpha){
+  g.fillStyle=`rgba(255,255,255,${alpha})`;
+  for(const s of stars){ g.beginPath(); g.arc(Math.abs(s.x)*w, Math.abs(s.y)*h, s.r, 0, 2*Math.PI); g.fill(); }
+}
+function drawMoonPhase(g, cx, cy, r, phi){
+  g.fillStyle="#2b2d34"; g.beginPath(); g.arc(cx,cy,r,0,2*Math.PI); g.fill();
+  const p = ((phi%(2*Math.PI))+2*Math.PI)%(2*Math.PI);
+  const waxing = p > Math.PI;                 // zunehmend: rechts beleuchtet
+  const rx = r*Math.abs(Math.cos(p)), gib = Math.cos(p) > 0;
+  const lg = g.createRadialGradient(cx-r*0.3,cy-r*0.3,r*0.1,cx,cy,r);
+  lg.addColorStop(0,"#f4f4ee"); lg.addColorStop(1,"#bdbdb5");
+  g.fillStyle = lg; g.beginPath();
+  if(waxing){
+    g.arc(cx,cy,r,-Math.PI/2,Math.PI/2,false);
+    if(gib) g.ellipse(cx,cy,rx,r,0,Math.PI/2,3*Math.PI/2,false);
+    else    g.ellipse(cx,cy,rx,r,0,Math.PI/2,-Math.PI/2,true);
+  } else {
+    g.arc(cx,cy,r,-Math.PI/2,Math.PI/2,true);
+    if(gib) g.ellipse(cx,cy,rx,r,0,Math.PI/2,-Math.PI/2,true);
+    else    g.ellipse(cx,cy,rx,r,0,Math.PI/2,3*Math.PI/2,false);
+  }
+  g.closePath(); g.fill();
+}
+function drawBlick(P, ev){
+  const g = ctx.blick, {w,h,dpr} = size.blick;
+  g.setTransform(dpr,0,0,dpr,0,0);
+  const cap = document.getElementById("blickCap");
+  const cx = w/2, cy = h/2 - 6, Rv = Math.min(w,h)*0.27;
+  if(st.mode==="phasen"){
+    document.getElementById("blickTitle").textContent = "Blick von der Erde zum Mond";
+    g.fillStyle="#04061a"; g.fillRect(0,0,w,h); drawStars(g,w,h,0.7);
+    drawMoonPhase(g,cx,cy,Rv,P.phi);
+    cap.innerHTML = "Mondphase: " + phaseName(P.phi);
+    return;
+  }
+  if(st.mode==="mond"){
+    document.getElementById("blickTitle").textContent = "Blick von der Erde zum Mond";
+    g.fillStyle="#04061a"; g.fillRect(0,0,w,h); drawStars(g,w,h,0.7);
+    drawMoonPhase(g,cx,cy,Rv,P.phi);
+    // Querschnitt des Erdschattens in der Entfernung des Mondes
+    const u = norm(sub(P.E,P.S)), n = V(-u.y,u.x), rel = sub(P.M,P.E);
+    const x = dot(rel,u), y = dot(rel,n), d = len(sub(P.E,P.S));
+    let coreFrac = 0;
+    if(x>0){
+      const rc = R_E - x*(R_S-R_E)/d, rp = R_E + x*(R_S+R_E)/d, k = Rv/R_M;
+      const sx = cx - y*k;   // Schattenmitte relativ zum Mond
+      g.save(); g.beginPath(); g.arc(cx,cy,Rv,0,2*Math.PI); g.clip();
+      if(st.show.pen){ g.fillStyle="rgba(0,0,0,0.25)"; g.beginPath(); g.arc(sx,cy,rp*k,0,2*Math.PI); g.fill(); }
+      if(st.show.core){
+        g.fillStyle="rgba(25,6,3,0.86)"; g.beginPath(); g.arc(sx,cy,rc*k,0,2*Math.PI); g.fill();
+        g.fillStyle="rgba(170,45,15,0.42)"; g.beginPath(); g.arc(sx,cy,rc*k,0,2*Math.PI); g.fill();
+      }
+      g.restore();
+      coreFrac = overlapArea(R_M, rc, Math.abs(y))/(Math.PI*R_M*R_M);
+    }
+    let txt = "Mondphase: " + phaseName(P.phi);
+    if(ev.kind==="total") txt = "Der Mond ist ganz im Kernschatten – er leuchtet rötlich („Blutmond“).";
+    else if(ev.kind==="partiell") txt = `Etwa ${Math.round(coreFrac*100)} % des Mondes sind im Kernschatten.`;
+    else if(ev.kind==="uebergang") txt = "Der Mond ist im Übergangsschatten – nur etwas dunkler.";
+    cap.innerHTML = txt;
+  } else {
+    document.getElementById("blickTitle").textContent = "Blick von der Erde zur Sonne";
+    const uM = norm(sub(P.M,P.S));
+    // Beobachtungsort: dort, wo die Achse Sonne–Mond die Erde trifft (stärkste Finsternis)
+    let O = null;
+    const f = sub(P.M,P.E), b = dot(f,uM), c = dot(f,f)-R_E*R_E, disc = b*b-c;
+    if(disc>=0){ const s1 = -b - Math.sqrt(disc); if(s1>0) O = add(P.M, mul(uM,s1)); }
+    if(!O){
+      const C = add(P.M, mul(uM, dot(sub(P.E,P.M),uM)));
+      const toC = sub(C,P.E);
+      O = (len(toC)>1e-6 && dot(sub(P.M,P.E), sub(P.S,P.E))>0) ? add(P.E, mul(norm(toC),R_E)) : add(P.E, mul(norm(sub(P.S,P.E)),R_E));
+    }
+    const dS = sub(P.S,O), dM = sub(P.M,O);
+    const rhoS = Math.asin(R_S/len(dS)), rhoM = Math.asin(Math.min(1,R_M/len(dM)));
+    const delta = wrapPi(Math.atan2(dM.y,dM.x) - Math.atan2(dS.y,dS.x));
+    const visible = dot(dM,dS) > 0 && Math.abs(delta) < rhoS+rhoM;
+    // Darstellung: Im Modell ist der Mond scheinbar deutlich größer als die Sonne (nicht maßstabsgetreu).
+    // Für die Ansicht wird er auf höchstens 6 % größer als die Sonne verkleinert; die Berührungspunkte
+    // (Beginn/Ende der Totalität, erster/letzter Kontakt) bleiben dabei erhalten.
+    const k = Rv/rhoS;
+    const ratio = rhoM/rhoS, ratioD = ratio>1 ? 1 + 0.06*Math.min(1,(ratio-1)/0.3) : ratio;
+    const Rm = Rv*ratioD, ad = Math.abs(delta);
+    const c2 = Math.abs(rhoM-rhoS), c1 = rhoM+rhoS, d2 = Math.abs(Rm-Rv), d1 = Rm+Rv;
+    let dd;
+    if(ad <= c2) dd = c2>0 ? ad/c2*d2 : 0;
+    else if(ad <= c1) dd = d2 + (ad-c2)/(c1-c2)*(d1-d2);
+    else dd = d1 + (ad-c1)*k;
+    const mx = cx - Math.sign(delta)*dd;
+    const cover = visible ? overlapArea(Rv,Rm,dd)/(Math.PI*Rv*Rv) : 0;
+    const total = visible && rhoM>=rhoS && ad <= c2;
+    // Himmel wird erst kurz vor der Totalität richtig dunkel
+    const bright = total ? 0 : 1 - Math.pow(cover, 4);
+    const sky = (a,b2)=>Math.round(a + (b2-a)*bright);
+    const skyCol = `rgb(${sky(6,92)},${sky(9,156)},${sky(28,224)})`;
+    g.fillStyle = skyCol; g.fillRect(0,0,w,h);
+    if(total) drawStars(g,w,h,0.8);
+    if(total){
+      const cor = g.createRadialGradient(cx,cy,Rv*0.95,cx,cy,Rv*2.3);
+      cor.addColorStop(0,"rgba(255,255,255,0.95)"); cor.addColorStop(0.25,"rgba(220,230,255,0.45)"); cor.addColorStop(1,"rgba(200,210,255,0)");
+      g.fillStyle=cor; g.beginPath(); g.arc(cx,cy,Rv*2.3,0,2*Math.PI); g.fill();
+    } else {
+      const glow = g.createRadialGradient(cx,cy,Rv,cx,cy,Rv*1.8);
+      glow.addColorStop(0,`rgba(255,240,170,${0.7*bright+0.1})`); glow.addColorStop(1,"rgba(255,240,170,0)");
+      g.fillStyle=glow; g.beginPath(); g.arc(cx,cy,Rv*1.8,0,2*Math.PI); g.fill();
+      g.fillStyle="#ffe066"; g.beginPath(); g.arc(cx,cy,Rv,0,2*Math.PI); g.fill();
+    }
+    if(visible){ g.fillStyle = total ? "#050505" : skyCol; g.beginPath(); g.arc(mx,cy,Rm,0,2*Math.PI); g.fill(); }
+    let txt;
+    if(total) txt = "Die Sonne ist ganz verdeckt. Man sieht die Korona.";
+    else if(cover>0.005) txt = `Die Sonne ist zu etwa ${Math.round(cover*100)} % verdeckt.`;
+    else txt = "Mondphase: " + phaseName(P.phi);
+    cap.innerHTML = txt + '<span class="warn">Niemals ohne geprüfte Sonnenfinsternisbrille in die Sonne schauen!</span>';
+  }
+}
+
+// ---------- Statusanzeige ----------
+const TXT = {
+  mond:{
+    total:["Totale Mondfinsternis!","Der Mond befindet sich vollständig im Kernschatten der Erde. Etwas rötliches Licht gelangt durch die Lufthülle der Erde trotzdem zu ihm."],
+    partiell:["Partielle Mondfinsternis","Ein Teil des Mondes befindet sich im Kernschatten der Erde."],
+    uebergang:["Mond im Übergangsschatten","Der Mond befindet sich im Übergangsschatten der Erde. Er wird nur etwas dunkler – das fällt kaum auf."],
+    keine:["Keine Mondfinsternis","Der Mond befindet sich außerhalb des Schattens der Erde."]
+  },
+  sonne:{
+    total:["Totale Sonnenfinsternis!","Der Kernschatten des Mondes trifft die Erde. Nur in diesem kleinen Gebiet ist die Sonne ganz verdeckt. Im Übergangsschatten rundherum sieht man eine partielle Sonnenfinsternis."],
+    partiell:["Partielle Sonnenfinsternis","Nur der Übergangsschatten des Mondes trifft die Erde. Dort ist die Sonne teilweise verdeckt."],
+    keine:["Keine Sonnenfinsternis","Der Schatten des Mondes trifft die Erde nicht."]
+  }
+};
+let lastStatusKey = "";
+function updateStatus(P, ev){
+  const d = Math.floor(st.t);
+  document.getElementById("days").textContent = d===1 ? "1 Tag" : d + " Tage";
+  if(st.mode==="phasen"){
+    const ph = phaseName(P.phi), beta = moonLatitude(P)*180/Math.PI;
+    const lage = Math.abs(beta) < 0.25 ? "liegt gerade genau in der Erdbahnebene"
+      : `steht gerade ${Math.abs(beta).toFixed(1).replace(".",",")}° ${beta>0?"oberhalb":"unterhalb"} der Erdbahnebene`;
+    let txt = "Die Sonne beleuchtet immer eine Hälfte des Mondes. Je nach Stellung von Sonne, Erde und Mond sehen wir von der Erde aus einen anderen Teil dieser beleuchteten Hälfte.";
+    if(ph==="Vollmond" || ph==="Neumond"){
+      txt = Math.abs(beta) > 1.5
+        ? (ph==="Vollmond" ? "Vollmond: Der Mond zieht ober- oder unterhalb am Schatten der Erde vorbei. Es gibt keine Mondfinsternis."
+                           : "Neumond: Der Schatten des Mondes geht ober- oder unterhalb an der Erde vorbei. Es gibt keine Sonnenfinsternis.")
+        : "Sonne, Erde und Mond liegen fast genau auf einer Linie. Jetzt wäre eine " + (ph==="Vollmond"?"Mondfinsternis":"Sonnenfinsternis") + " möglich.";
+    }
+    document.getElementById("statusHead").textContent = "Mondphase: " + ph;
+    document.getElementById("statusText").textContent = txt;
+    document.getElementById("phaseText").textContent = "Der Mond " + lage + ".";
+    lastStatusKey = "phasen";
+    return;
+  }
+  const t = TXT[st.mode][ev.kind];
+  const key = st.mode+ev.kind;
+  document.getElementById("statusHead").textContent = t[0];
+  document.getElementById("statusText").textContent = t[1];
+  document.getElementById("phaseText").textContent = "Mondphase: " + phaseName(P.phi);
+  if(key!==lastStatusKey && (ev.kind==="total")){
+    const el = document.getElementById("statusPanel"); el.classList.remove("hot"); void el.offsetWidth; el.classList.add("hot");
+  }
+  lastStatusKey = key;
+}
+
+function draw(){
+  if(!size.over) return;
+  const P = positions(st.t);
+  const ev = evaluate(P);
+  drawOverview(P,ev); drawLupe(P,ev); drawBlick(P,ev); updateStatus(P,ev);
+}
+
+// ---------- Zeitschritt mit Anhalten bei Finsternis ----------
+function advance(dtDays){
+  const t0 = st.t, t1 = st.t + dtDays;
+  if(st.show.stop && st.mode!=="phasen"){
+    const target = st.mode==="mond" ? 0 : Math.PI;   // Vollmond bzw. Neumond (Sonne, Erde, Mond auf einer Linie)
+    const p0 = wrapPi(positions(t0).phi - target), p1 = wrapPi(positions(t1).phi - target);
+    if(p0 < 0 && p1 >= 0 && p1 - p0 < Math.PI){
+      st.t = t0 + (-p0)/(W_M-W_E) + 1e-6;
+      setPlaying(false);
+      return;
+    }
+  }
+  st.t = t1;
+}
+
+let lastTs = null;
+function loop(ts){
+  if(lastTs===null) lastTs = ts;
+  const dt = Math.min(0.05, (ts-lastTs)/1000); lastTs = ts;
+  if(st.playing && !st.dragging) advance(dt*DAYS_PER_SEC[st.mode]*st.speed);
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// ---------- Bedienelemente ----------
+const btnPlay = document.getElementById("btnPlay");
+function setPlaying(p){
+  st.playing = p;
+  btnPlay.innerHTML = p
+    ? '<svg width="26" height="26" viewBox="0 0 26 26"><rect x="5" y="4" width="6" height="18" rx="1" fill="#1b2236"/><rect x="15" y="4" width="6" height="18" rx="1" fill="#1b2236"/></svg>'
+    : '<svg width="28" height="28" viewBox="0 0 28 28"><path d="M8 4 L23 14 L8 24 Z" fill="#1b2236"/></svg>';
+  btnPlay.setAttribute("aria-label", p ? "Pause" : "Start");
+}
+btnPlay.addEventListener("click", ()=>setPlaying(!st.playing));
+document.getElementById("btnStep").addEventListener("click", ()=>{ setPlaying(false); advance(1); });
+const speedEl = document.getElementById("speed");
+function setSpeed(v){
+  st.speed = Math.pow(2, v);
+  document.getElementById("speedVal").textContent = "× " + st.speed.toFixed(st.speed<1?2:1).replace(".",",");
+}
+speedEl.addEventListener("input", ()=>setSpeed(parseFloat(speedEl.value)));
+document.getElementById("btnReset").addEventListener("click", ()=>{
+  setStart(st.mode); speedEl.value = 0; setSpeed(0);
+  for(const [id,key] of map) { document.getElementById(id).checked = true; st.show[key] = true; }
+  setPlaying(false);
+});
+function setMode(m){
+  st.mode = m;
+  document.getElementById("mMond").classList.toggle("on", m==="mond");
+  document.getElementById("mSonne").classList.toggle("on", m==="sonne");
+  document.getElementById("mMond").setAttribute("aria-pressed", m==="mond");
+  document.getElementById("mSonne").setAttribute("aria-pressed", m==="sonne");
+  document.getElementById("mPhasen").classList.toggle("on", m==="phasen");
+  document.getElementById("mPhasen").setAttribute("aria-pressed", m==="phasen");
+  document.body.classList.toggle("phasen", m==="phasen");
+  setStart(m); setPlaying(false);
+}
+document.getElementById("mMond").addEventListener("click", ()=>setMode("mond"));
+document.getElementById("mSonne").addEventListener("click", ()=>setMode("sonne"));
+document.getElementById("mPhasen").addEventListener("click", ()=>setMode("phasen"));
+const map = [["cRays","rays"],["cCore","core"],["cPen","pen"],["cOrbit","orbit"],["cLabels","labels"],["cStop","stop"]];
+for(const [id,key] of map) document.getElementById(id).addEventListener("change", e=>{ st.show[key] = e.target.checked; });
+document.addEventListener("keydown", e=>{ if(e.code==="Space" && e.target.tagName!=="INPUT"){ e.preventDefault(); setPlaying(!st.playing);} });
+
+// ---------- Ziehen von Mond und Erde ----------
+function pointerWorld(canvasKey, e){
+  const r = cv[canvasKey].getBoundingClientRect();
+  return views[canvasKey].inv(V(e.clientX-r.left, e.clientY-r.top));
+}
+function attachDrag(key){
+  const el = cv[key];
+  el.addEventListener("pointerdown", e=>{
+    if(!views[key]) return;
+    const P = positions(st.t), w = pointerWorld(key,e), tol = 20/views[key].s;
+    let target = null;
+    if(len(sub(w,P.M)) < Math.max(R_M, tol)) target = "moon";
+    else if(key==="over" && len(sub(w,P.E)) < Math.max(R_E, tol)) target = "earth";
+    if(!target) return;
+    st.dragging = {key, target}; st.resumeAfterDrag = st.playing;
+    el.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  el.addEventListener("pointermove", e=>{
+    if(!st.dragging || st.dragging.key!==key) return;
+    const P = positions(st.t), w = pointerWorld(key,e);
+    if(st.dragging.target==="moon"){
+      const th = Math.atan2(-(w.y-P.E.y), w.x-P.E.x);
+      st.thM0 += wrapPi(th - P.thM);
+    } else {
+      const th = Math.atan2(-(w.y-P.S.y), w.x-P.S.x), d = wrapPi(th - P.thE);
+      st.thE0 += d; st.thM0 += d;      // Mondphase bleibt beim Verschieben der Erde gleich
+    }
+  });
+  const end = ()=>{ if(st.dragging && st.dragging.key===key){ st.dragging=null; } };
+  el.addEventListener("pointerup", end); el.addEventListener("pointercancel", end);
+}
+attachDrag("over"); attachDrag("lupe");
+
+// ---------- Start ----------
+setSpeed(0); setMode("phasen"); fit();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
