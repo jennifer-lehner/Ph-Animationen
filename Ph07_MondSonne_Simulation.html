@@ -663,18 +663,33 @@ function drawBlick(P, ev){
     const sky = (a,b2)=>Math.round(a + (b2-a)*bright);
     const skyCol = `rgb(${sky(6,92)},${sky(9,156)},${sky(28,224)})`;
     g.fillStyle = skyCol; g.fillRect(0,0,w,h);
-    if(total) drawStars(g,w,h,0.8);
     if(total){
-      const cor = g.createRadialGradient(cx,cy,Rv*0.95,cx,cy,Rv*2.3);
-      cor.addColorStop(0,"rgba(255,255,255,0.95)"); cor.addColorStop(0.25,"rgba(220,230,255,0.45)"); cor.addColorStop(1,"rgba(200,210,255,0)");
-      g.fillStyle=cor; g.beginPath(); g.arc(cx,cy,Rv*2.3,0,2*Math.PI); g.fill();
+      // Totalität: dunkler, rötlich-brauner Himmel und orange-rötlicher Strahlenkranz (Korona)
+      const skyT = g.createRadialGradient(cx,cy,Rv,cx,cy,Math.max(w,h)*0.8);
+      skyT.addColorStop(0,"#4a1c06"); skyT.addColorStop(0.45,"#241004"); skyT.addColorStop(1,"#0b0502");
+      g.fillStyle=skyT; g.fillRect(0,0,w,h);
+      const cor = g.createRadialGradient(cx,cy,Rv*0.98,cx,cy,Rv*2.4);
+      cor.addColorStop(0,"rgba(255,236,190,1)"); cor.addColorStop(0.08,"rgba(255,190,90,0.9)");
+      cor.addColorStop(0.3,"rgba(235,120,30,0.45)"); cor.addColorStop(0.65,"rgba(170,70,15,0.15)"); cor.addColorStop(1,"rgba(120,40,5,0)");
+      g.fillStyle=cor; g.beginPath(); g.arc(cx,cy,Rv*2.4,0,2*Math.PI); g.fill();
+      // feine Strahlen
+      g.save(); g.lineCap="round";
+      for(let i=0;i<140;i++){
+        const a = i*2.39996 + Math.sin(i*7.1)*0.05, f = Math.abs(Math.sin(i*12.9898)*43758.5453)%1;
+        const r1 = Rv*1.0, r2 = Rv*(1.25 + 0.75*f);
+        const lg = g.createLinearGradient(cx+Math.cos(a)*r1, cy+Math.sin(a)*r1, cx+Math.cos(a)*r2, cy+Math.sin(a)*r2);
+        lg.addColorStop(0,`rgba(255,200,120,${0.35+0.3*f})`); lg.addColorStop(1,"rgba(255,140,40,0)");
+        g.strokeStyle=lg; g.lineWidth=0.8+1.2*f;
+        g.beginPath(); g.moveTo(cx+Math.cos(a)*r1, cy+Math.sin(a)*r1); g.lineTo(cx+Math.cos(a)*r2, cy+Math.sin(a)*r2); g.stroke();
+      }
+      g.restore();
     } else {
       const glow = g.createRadialGradient(cx,cy,Rv,cx,cy,Rv*1.8);
       glow.addColorStop(0,`rgba(255,240,170,${0.7*bright+0.1})`); glow.addColorStop(1,"rgba(255,240,170,0)");
       g.fillStyle=glow; g.beginPath(); g.arc(cx,cy,Rv*1.8,0,2*Math.PI); g.fill();
       g.fillStyle="#ffe066"; g.beginPath(); g.arc(cx,cy,Rv,0,2*Math.PI); g.fill();
     }
-    if(visible){ g.fillStyle = total ? "#050505" : skyCol; g.beginPath(); g.arc(mx,cy,Rm,0,2*Math.PI); g.fill(); }
+    if(visible){ g.fillStyle = total ? "#070201" : skyCol; g.beginPath(); g.arc(mx,cy,Rm,0,2*Math.PI); g.fill(); }
     let txt;
     if(total) txt = "Die Sonne ist ganz verdeckt. Man sieht die Korona.";
     else if(cover>0.005) txt = `Die Sonne ist zu etwa ${Math.round(cover*100)} % verdeckt.`;
@@ -686,7 +701,7 @@ function drawBlick(P, ev){
 // ---------- Statusanzeige ----------
 const TXT = {
   mond:{
-    total:["Totale Mondfinsternis!","Der Mond befindet sich vollständig im Kernschatten der Erde. Etwas rötliches Licht gelangt durch die Lufthülle der Erde trotzdem zu ihm."],
+    total:["Totale Mondfinsternis!","Der Mond befindet sich vollständig im Kernschatten der Erde. Etwas rötliches Licht gelangt durch die Atmosphäre der Erde trotzdem zu ihm."],
     partiell:["Partielle Mondfinsternis","Ein Teil des Mondes befindet sich im Kernschatten der Erde."],
     uebergang:["Mond im Übergangsschatten","Der Mond befindet sich im Übergangsschatten der Erde. Er wird nur etwas dunkler – das fällt kaum auf."],
     keine:["Keine Mondfinsternis","Der Mond befindet sich außerhalb des Schattens der Erde."]
