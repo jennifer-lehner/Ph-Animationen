@@ -815,8 +815,8 @@ function setMode(m){
   document.getElementById("mPhasen").classList.toggle("on", m==="phasen");
   document.getElementById("mPhasen").setAttribute("aria-pressed", m==="phasen");
   document.body.classList.toggle("phasen", m==="phasen");
-  // Bei den Finsternissen ist die Zeit im Modell nicht realistisch (Totalität dauert scheinbar Tage)
-  document.getElementById("daysLbl").textContent = m==="phasen" ? "Vergangene Zeit:" : "Vergangene Zeit (im Modell):";
+  // Zeitanzeige nur bei den Mondphasen (bei den Finsternissen wäre die Modellzeit irreführend)
+  document.querySelector(".days").style.visibility = m==="phasen" ? "visible" : "hidden";
   setStart(m); setPlaying(false);
 }
 document.getElementById("mMond").addEventListener("click", ()=>setMode("mond"));
