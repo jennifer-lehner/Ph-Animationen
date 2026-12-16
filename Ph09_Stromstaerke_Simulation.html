@@ -691,7 +691,7 @@ function renderSide(){
     } else if(state.solved[st]){
     } else {
       const items = S.tasks.map((t,i)=>`<li>${t.txt} ${t.test&&taskDone(st,i)?'<span class="ok">✓</span>':""}</li>`).join("")
-        + `<li style="list-style:none;margin-left:-18px;font-weight:600;${step1Done(st)?"":"opacity:.55"}">d*) freiwillig: Versuche es erneut mit anderen Messzeiten.${step1Done(st)?"":" 🔒"}</li>`;
+        + (st==="car" ? "" : `<li style="list-style:none;margin-left:-18px;font-weight:600;${step1Done(st)?"":"opacity:.55"}">d*) freiwillig: Versuche es erneut mit anderen Messzeiten.${step1Done(st)?"":" 🔒"}</li>`);
       h += `<div class="panel wide task">${S.task1}<div class="aufg">Aufgabe: ${S.intro}<ol type="a">${items}</ol></div>`;
       if(state.lastMiss[st]){ const open=S.tasks.find((t,i)=>t.test && !taskDone(st,i)); if(open) h += `<div class="fb info show">${open.need}</div>`; }
       h += `</div>`;
@@ -706,7 +706,7 @@ function renderSide(){
     const free = step1Done(st);
     h += `<div class="panel"><h2>Messung${step1Done(st)?'<span class="tick">✓</span>':""}</h2>
           <div class="small" style="margin-bottom:4px">Messzeit</div>
-          <div class="row">${[10,20,30].map(o=>`<button class="btn ${o===state.measTarget[st]?"on":""}" data-target="${o}" ${running||(!free&&o!==10)?"disabled":""}>${o} s${!free&&o!==10?" 🔒":""}</button>`).join("")}</div>
+          <div class="row">${(st==="car"?[10]:[10,20,30]).map(o=>`<button class="btn ${o===state.measTarget[st]?"on":""}" data-target="${o}" ${running||(!free&&o!==10)?"disabled":""}>${o} s${!free&&o!==10?" 🔒":""}</button>`).join("")}</div>
           <div class="row" style="margin-top:8px"><button class="btn primary" id="bStart" ${running?"disabled":""}>▶ Messung starten</button><button class="btn yellow" id="bClear" aria-label="Messprotokoll leeren">↺</button></div>
           <table class="prot"><tr><th>Nr.</th><th>Einstellung</th><th>${st==="water"?"ΔV in L":st==="car"?"ΔZ":"N"}</th><th>Δt in s</th>${state.solved[st]?`<th>I in ${st==="car"?"Autos/s":st==="water"?"L/s":"A"}</th>`:""}</tr>${
             state.prot[st].map(p=>`<tr><td>${p.nr}</td><td>${miniSliders(st,p.set)}</td><td>${p.x}</td><td>${p.t}</td>${state.solved[st]?`<td>${p.I||"–"}</td>`:""}</tr>`).join("") || `<tr><td colspan="5" class="small">noch keine Messung</td></tr>`
