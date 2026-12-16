@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Elektrische Stromstärke – Verkehr, Wasser, Elektronen</title>
+<style>
+  :root{
+    --bg:#05081a; --stage:#0a1130; --line:#26315e; --panel:#eef1f6; --panelText:#1b2236;
+    --accent:#2f6fde; --accent2:#ffc000; --muted:#5a6480; --ok:#1d8a3a; --bad:#c0392b;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:#fff;overflow:hidden;
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-user-select:none;user-select:none}
+  .app{position:absolute;left:0;top:0;transform-origin:0 0;display:grid;grid-template-columns:1fr 340px;gap:12px;
+    width:1280px;height:860px;padding:12px}
+  .stagecol{display:grid;grid-template-rows:auto 1fr;gap:10px;min-height:0;min-width:0}
+  .tabs{display:flex;gap:8px}
+  .tab{flex:1;min-height:52px;border-radius:12px;border:2px solid var(--line);background:#121a40;color:#d7defc;font-size:17px;font-weight:600;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;touch-action:manipulation}
+  .tab.on{background:var(--panel);color:var(--panelText);border-color:var(--accent2)}
+  .tab .done{color:var(--ok);font-weight:800;display:none}
+  .tab.solved .done{display:inline}
+  .view{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--stage);min-height:0}
+  .view canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+  .vnote{position:absolute;right:12px;bottom:8px;z-index:2;font-size:12.5px;color:#9aa6d6;pointer-events:none}
+  .overlay{position:absolute;inset:0;z-index:3;overflow-y:auto;padding:22px 28px;display:none;color:#eef}
+  .overlay.show{display:block}
+
+  .side{display:flex;flex-direction:column;gap:10px;overflow-y:auto;min-height:0}
+  .panel{background:var(--panel);color:var(--panelText);border-radius:14px;padding:12px 14px}
+  .panel h2{font-size:15.5px;margin:0 0 8px 0}
+  .steps{display:flex;gap:6px}
+  .stepbtn{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:62px;padding:5px 4px;font-size:13.5px;line-height:1.15;text-align:center;font-weight:600;
+    border:2px solid #c3cada;border-radius:10px;background:#fff;color:var(--panelText);cursor:pointer;touch-action:manipulation}
+  .stepbtn .num{flex:none;width:28px;height:28px;border-radius:50%;background:#d5dbe8;display:flex;align-items:center;justify-content:center;font-weight:800}
+  .stepbtn.on{border-color:var(--accent);background:#e2ecff}
+  .stepbtn.on .num{background:var(--accent);color:#fff}
+  .task{font-size:14px;line-height:1.42;color:#2b3350}
+  .task p{margin:0 0 6px}
+  .slider{margin:6px 0 10px}
+  .slider .lbl{font-weight:600;font-size:14px}
+  .slider .ticks{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;margin:0}
+  input[type=range]::-webkit-slider-runnable-track{height:6px;background:#9aa3b8;border-radius:3px}
+  input[type=range]::-moz-range-track{height:6px;background:#9aa3b8;border-radius:3px}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:32px;margin-top:-13px;border-radius:6px;
+    background:linear-gradient(#5b93f0,#2f6fde);border:1px solid #1f4fa8}
+  input[type=range]::-moz-range-thumb{width:24px;height:32px;border-radius:6px;background:linear-gradient(#5b93f0,#2f6fde);border:1px solid #1f4fa8}
+  input[type=range]:disabled{opacity:.45}
+  .chk{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;font-weight:600;cursor:pointer}
+  .chk input{width:24px;height:24px;accent-color:var(--accent);margin:0;flex:none}
+  .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .btn{min-height:44px;padding:6px 12px;border-radius:10px;border:2px solid #b8c0d4;background:#fff;color:var(--panelText);
+    font-size:15px;font-weight:600;cursor:pointer;touch-action:manipulation}
+  .btn.on{border-color:var(--accent);background:#e2ecff}
+  .btn.primary{background:linear-gradient(#5b93f0,#2f6fde);border-color:#1f4fa8;color:#fff}
+  .btn.yellow{background:radial-gradient(circle at 35% 30%,#ffe9b0,#f3b63c);border-color:#cf9420}
+  .btn:disabled{opacity:.45;cursor:default}
+  .btn:active:not(:disabled){transform:translateY(1px)}
+  .small{font-size:12.5px;color:var(--muted)}
+  table.prot{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px;font-variant-numeric:tabular-nums}
+  table.prot th,table.prot td{border-bottom:1px solid #cfd5e2;padding:4px 4px;text-align:left}
+  table.prot th{font-size:12.5px;color:var(--muted)}
+  .fb{margin-top:8px;padding:8px 10px;border-radius:10px;font-size:14px;line-height:1.4;display:none}
+  .fb.show{display:block}
+  .fb.ok{background:#dcf3e2;border:1px solid #8ccf9d}
+  .fb.bad{background:#fbe3e0;border:1px solid #e6a49b}
+  .fb.info{background:#fff4cf;border:1px solid #e8cf7a}
+  .meter{margin-top:8px;padding:8px 10px;border-radius:10px;background:#1b2236;color:#7dffa1;font-size:18px;font-weight:700;
+    font-variant-numeric:tabular-nums;text-align:center}
+  .meter small{display:block;font-size:11.5px;color:#b8c0e0;font-weight:500}
+  .sub{font-size:.72em;vertical-align:-0.25em}
+  sup{font-size:.7em}
+
+  /* Formelbaukasten (Overlay auf der Bühne) */
+  .fbx h1{font-size:24px;margin:0 0 6px;color:#fff}
+  .fbx .lead{font-size:16.5px;color:#c8d0f0;margin:0 0 14px;line-height:1.45;max-width:820px}
+  .fbx .box{background:#141d48;border:1px solid #33407a;border-radius:14px;padding:16px 18px;margin-bottom:14px}
+  .eq{display:flex;align-items:center;gap:14px;font-size:28px;font-weight:700;flex-wrap:wrap;min-height:120px}
+  .slot{min-width:110px;height:64px;border:3px dashed #6f7fc0;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:28px;color:#fff;background:#0d1436;cursor:pointer;padding:0 10px}
+  .slot.filled{border-style:solid;border-color:var(--accent2);background:#26306a}
+  .frac{display:inline-flex;flex-direction:column;align-items:center;gap:6px}
+  .frac .bar{width:100%;min-width:130px;height:4px;background:#fff;border-radius:2px}
+  .opslot{min-width:64px;height:64px;border:3px dashed #6f7fc0;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:30px;background:#0d1436}
+  .opslot.filled{border-style:solid;border-color:var(--accent2)}
+  .cards{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+  .card{min-width:92px;min-height:60px;padding:6px 12px;border-radius:12px;background:#fff;color:var(--panelText);border:2px solid #b8c0d4;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation}
+  .card b{font-size:24px}
+  .card span{font-size:12px;color:var(--muted)}
+  .card.used{opacity:.35}
+  .opbtn{width:64px;height:60px;border-radius:12px;background:#fff;color:var(--panelText);border:2px solid #b8c0d4;font-size:28px;font-weight:700;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+  .opbtn.on{border-color:var(--accent2);background:#fff4cf}
+  .opbtn svg{display:block}
+  .fbx .fb{font-size:16px}
+  .testtab{border-collapse:collapse;margin-top:8px;font-size:16px;font-variant-numeric:tabular-nums}
+  .testtab td,.testtab th{border:1px solid #9aa3b8;padding:5px 10px;background:#fff;color:var(--panelText)}
+  .testtab th{background:#e2e7f2}
+  .testtab .frac .bar{background:var(--panelText);min-width:40px;height:2px}
+  .testtab .frac{gap:1px}
+  .result{font-size:30px;font-weight:700;color:#fff;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .result .frac .bar{min-width:60px}
+
+  /* Übersicht */
+  .ovt{width:100%;border-collapse:separate;border-spacing:0;background:#fff;color:var(--panelText);border-radius:12px;overflow:hidden;font-size:17px}
+  .ovt th,.ovt td{padding:12px 12px;border-bottom:1px solid #d5dbe8;text-align:center;vertical-align:middle}
+  .ovt th{background:#e2e7f2;font-size:15px}
+  .ovt td.q{color:#9aa3b8;font-style:italic}
+  .ovt .frac .bar{background:var(--panelText);min-width:46px;height:2px}
+  .ovt .frac{gap:2px}
+
+  /* Hochformat */
+  .app.portrait{grid-template-columns:1fr;grid-template-rows:600px 1fr;width:820px;height:1180px}
+  .app.portrait .side{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:10px}
+  .app.portrait .side .panel.wide{grid-column:1 / span 2}
+</style>
+</head>
+<body>
+<main class="app" id="app">
+  <section class="stagecol">
+    <nav class="tabs" id="tabs">
+      <button class="tab" data-st="car"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="3" width="28" height="12" rx="4" fill="#e03b3b"/><rect x="15" y="5" width="7" height="8" rx="2" fill="#bfe3ff"/></svg>1 Straße <span class="done">✓</span></button>
+      <button class="tab" data-st="water"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#4aa3e8"/><circle cx="9" cy="9" r="1.8" fill="#fff"/><circle cx="17" cy="8" r="1.8" fill="#fff"/><circle cx="23" cy="10" r="1.8" fill="#fff"/></svg>2 Wasserrohr <span class="done">✓</span></button>
+      <button class="tab" data-st="wire"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#cfd3da"/><circle cx="9" cy="9" r="3" fill="#039be5"/><circle cx="20" cy="9" r="3" fill="#039be5"/></svg>3 Draht <span class="done">✓</span></button>
+      <button class="tab" data-st="ov">Übersicht</button>
+    </nav>
+    <div class="view" id="view">
+      <canvas id="cv" aria-label="Animation"></canvas>
+      <div class="vnote" id="vnote">Modell, nicht maßstabsgetreu</div>
+      <div class="overlay fbx" id="overlay"></div>
+    </div>
+  </section>
+
+  <aside class="side" id="side"></aside>
+</main>
+
+<script>
+"use strict";
+/* ===================== Grundlagen ===================== */
+const E_CHARGE = 1.6e-19;          // Elementarladung in C (gerundet wie im Unterricht)
+const PAKET = 1e18;                // 1 Punkt im Draht = 10^18 Elektronen
+const fmt = (x, d=1) => x.toLocaleString("de-DE",{minimumFractionDigits:d, maximumFractionDigits:d});
+const $ = id => document.getElementById(id);
+const clamp = (x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* ===================== Bühne skalieren ===================== */
+const appEl = $("app");
+let portrait = false;
+function fit(){
+  const W = window.innerWidth, H = window.innerHeight;
+  portrait = H > W*1.1;
+  appEl.classList.toggle("portrait", portrait);
+  const bw = portrait ? 820 : 1280, bh = portrait ? 1180 : 860;
+  const s = Math.min(W/bw, H/bh);
+  appEl.style.transform = `scale(${s})`;
+  appEl.style.left = ((W - bw*s)/2) + "px";
+  appEl.style.top = ((H - bh*s)/2) + "px";
+  sizeCanvas();
+}
+const cv = $("cv"), g = cv.getContext("2d");
+let CW=800, CH=600;
+function sizeCanvas(){
+  const r = cv.parentElement;
+  CW = r.clientWidth; CH = r.clientHeight;
+  const dpr = Math.min(2.5, (window.devicePixelRatio||1) * (appEl.getBoundingClientRect().width / appEl.offsetWidth || 1));
+  cv.width = Math.round(CW*dpr); cv.height = Math.round(CH*dpr);
+  g.setTransform(dpr,0,0,dpr,0,0);
+}
+
+/* ===================== Strömungs-Szene =====================
+   Jedes Objekt (Auto, Wasserteilchen, Elektronen-Punkt) hat eine "Mengenkoordinate" u.
+   Alle bewegen sich in u mit derselben Geschwindigkeit v. Bei einer Verengung wird u auf die
+   Ortskoordinate x so abgebildet, dass dort die Teilchen schneller werden (Kontinuität).
+   Dadurch passieren an jeder Messstelle pro Sekunde gleich viele Objekte.            */
+const XMIN = -12, XMAX = 112, DX = 0.25;
+class Scene {
+  constructor(type){
+    this.type = type;            // "car" | "water" | "wire"
+    this.s = 10; this.v = 10;    // Abstand (in u) und Geschwindigkeit (u pro s)
+    this.area = 20;              // Wasser: Querschnitt in cm²
+    this.vcm = 30;               // Wasser: Fließgeschwindigkeit in cm/s
+    this.narrowOn = false; this.narrow = 0;   // Verengung 0..1
+    this.items = [];
+    this.x1 = type==="car" ? 62 : 26;  // Messstelle 1
+    this.x2 = 60;                      // Messstelle 2 (Engstelle)
+    this.meas = null;            // laufende Messung
+    this.paused = false;
+    this.buildMap();
+    this.place(0.5);
+  }
+  rate(){ // Objekte pro Sekunde (bzw. L/s beim Wasser)
+    if(this.type==="water") return this.area*this.vcm/1000;
+    return this.v/this.s;
+  }
+  // relative Querschnittsfläche an der Stelle x (1 = normal)
+  relA(x){
+    if(this.type==="car" || this.narrow<=0) return 1;
+    const c=this.x2, half=8, ramp=7;
+    const d=Math.abs(x-c);
+    let b = d<=half ? 1 : d>=half+ramp ? 0 : 0.5*(1+Math.cos(Math.PI*(d-half)/ramp));
+    const minA = 0.5;            // Engstelle: halbe Querschnittsfläche
+    return 1 - this.narrow*(1-minA)*b;
+  }
+  buildMap(){
+    const n = Math.round((XMAX-XMIN)/DX)+1;
+    this.mapX = new Float64Array(n); this.mapU = new Float64Array(n);
+    let u=0;
+    for(let i=0;i<n;i++){
+      const x = XMIN + i*DX;
+      if(i>0){ const xm = x-DX/2; u += this.relA(xm)*DX; }
+      this.mapX[i]=x; this.mapU[i]=u;
+    }
+    this.uMax = u;
+    this.u1 = this.uOf(this.x1); this.u2 = this.uOf(this.x2);
+  }
+  uOf(x){ const i = clamp(Math.floor((x-XMIN)/DX),0,this.mapX.length-2); const f=(x-this.mapX[i])/DX; return this.mapU[i]+f*(this.mapU[i+1]-this.mapU[i]); }
+  xOf(u){
+    const a=this.mapU; let lo=0, hi=a.length-1;
+    if(u<=0) return XMIN + u; if(u>=a[hi]) return XMAX + (u-a[hi]);
+    while(hi-lo>1){ const m=(lo+hi)>>1; if(a[m]<=u) lo=m; else hi=m; }
+    const f=(u-a[lo])/(a[hi]-a[lo]); return this.mapX[lo]+f*DX;
+  }
+  itemSpacing(){ return this.type==="water" ? 1.1 : this.s; }
+  itemSpeed(){ return this.type==="water" ? this.vcm*0.32 : this.v; }
+  // Objekte so legen, dass das nächste Objekt nach t0 Sekunden die Messstelle 1 erreicht
+  place(t0){
+    const sp=this.itemSpacing(), v=this.itemSpeed();
+    const n = Math.ceil(this.uMax/sp)+1; this.nWrap = n;
+    const base = this.u1 - v*t0;
+    // k so wählen, dass alle u in [0, n*sp) liegen
+    const kStart = Math.ceil((0-base)/sp);
+    this.items=[];
+    for(let i=0;i<n;i++){
+      const k=kStart+i; const u = base + k*sp;
+      this.items.push({u, k, y: this.yFor(k), col: this.colFor(k)});
+    }
+  }
+  yFor(k){
+    if(this.type==="car") return (k%2===0)? -1 : 1;
+    if(this.type==="wire"){ const r=((k%3)+3)%3; return [-0.6,0.05,0.62][r] + 0.08*Math.sin(k*2.3); }
+    const h = Math.sin(k*12.9898)*43758.5453; return ((h-Math.floor(h))*2-1)*0.86;
+  }
+  colFor(k){ const c=["#e03b3b","#f2b705","#2f6fde","#2aa84a","#ff7f27","#8e44ad","#16a5a5","#e84393"]; return c[((k*5)%c.length+c.length)%c.length]; }
+  setNarrow(on){ this.narrowOn = on; }
+  startMeasure(mode, target){ // mode "time" (target s) | "amount" (Anzahl bzw. Liter)
+    this.meas = {mode, target, t:0, c1:0, c2:0, vol:0, done:false, running:true};
+  }
+  update(dt){
+    // Verengung weich ein-/ausblenden
+    const goal = this.narrowOn?1:0;
+    if(Math.abs(this.narrow-goal)>1e-4){
+      this.narrow += clamp(goal-this.narrow, -dt*1.6, dt*1.6);
+      if(Math.abs(this.narrow-goal)<1e-3) this.narrow=goal;
+      this.buildMap();
+    }
+    if(this.paused) return;
+    const m = this.meas;
+    let rest = dt;
+    // Messung exakt am Zeitende stoppen
+    if(m && m.running && m.mode==="time" && m.t + rest >= m.target){
+      const part = m.target - m.t;
+      this.advance(part, true);
+      m.t = m.target; m.running=false; m.done=true; this.onDone && this.onDone(this);
+      rest -= part;
+      this.advance(rest, false);
+      return;
+    }
+    this.advance(rest, !!(m && m.running));
+  }
+  advance(dt, counting){
+    if(dt<=0) return;
+    const v=this.itemSpeed(), sp=this.itemSpacing(), m=this.meas;
+    const span = this.nWrap*sp;
+    if(counting && m.mode==="amount" && this.type==="water"){
+      const q=this.rate();
+      if(m.vol + q*dt >= m.target){
+        const part=(m.target-m.vol)/q;
+        this.moveItems(part,v,span,false);
+        m.t += part; m.vol = m.target; m.running=false; m.done=true; this.onDone && this.onDone(this);
+        this.moveItems(dt-part,v,span,false); return;
+      }
+    }
+    if(counting && this.type==="water"){ m.vol += this.rate()*dt; }
+    const hit = this.moveItems(dt, v, span, counting);
+    if(counting){
+      if(hit!==null){ // Anzahl erreicht: exakte Zeit
+        m.t += hit; m.running=false; m.done=true; this.onDone && this.onDone(this);
+      } else m.t += dt;
+    }
+  }
+  moveItems(dt, v, span, counting){
+    if(dt<=0) return null;
+    const m=this.meas; let hit=null;
+    // Bei "Anzahl vorgeben": frühesten Durchgang zuerst finden
+    let crossings=[];
+    for(const it of this.items){
+      const u0=it.u, u1=u0+v*dt;
+      if(counting && this.type!=="water"){
+        if(u0 < this.u1 && u1 >= this.u1) crossings.push({tc:(this.u1-u0)/v, which:1});
+        if(this.type==="wire" && this.narrow>0 && u0 < this.u2 && u1 >= this.u2) crossings.push({tc:(this.u2-u0)/v, which:2});
+      }
+    }
+    crossings.sort((a,b)=>a.tc-b.tc);
+    let tStop = dt;
+    for(const c of crossings){
+      if(c.which===1){ m.c1++; } else { m.c2++; }
+      if(m.mode==="amount" && c.which===1 && m.c1>=m.target){ tStop=c.tc; hit=c.tc; break; }
+    }
+    if(hit!==null){
+      // nur noch Durchgänge an Stelle 2 bis tStop zählen ist bereits erfolgt (sortiert)
+    }
+    for(const it of this.items){
+      it.u += v*dt;
+      if(it.u >= span){ it.u -= span; it.k -= this.nWrap; }
+    }
+    return hit;
+  }
+}
+
+/* ===================== Zeichnen ===================== */
+function rr(x,y,w,h,r){ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); }
+function label(txt,x,y,opt={}){
+  g.font = `${opt.bold?"700 ":"600 "}${opt.size||15}px system-ui,-apple-system,Segoe UI,Arial`;
+  g.textAlign = opt.align||"left"; g.textBaseline = opt.base||"alphabetic";
+  if(opt.shadow!==false){ g.fillStyle="rgba(0,0,0,.55)"; g.fillText(txt,x+1,y+1); }
+  g.fillStyle = opt.color||"#e8ecff"; g.fillText(txt,x,y);
+}
+function stopwatch(cx,cy,r,t,running,maxT){
+  g.save();
+  g.fillStyle="#fff"; g.beginPath(); g.arc(cx,cy,r,0,Math.PI*2); g.fill();
+  g.lineWidth=2.5; g.strokeStyle="#1b2236"; g.stroke();
+  g.fillStyle="#1b2236"; g.fillRect(cx-4,cy-r-7,8,6);
+  const frac = (t%60)/60;
+  if(frac>0){ g.fillStyle="rgba(224,59,59,.85)"; g.beginPath(); g.moveTo(cx,cy); g.arc(cx,cy,r-3,-Math.PI/2,-Math.PI/2+frac*Math.PI*2); g.closePath(); g.fill(); }
+  for(let i=0;i<12;i++){ const a=i/12*Math.PI*2; g.strokeStyle="#1b2236"; g.lineWidth=1.5; g.beginPath(); g.moveTo(cx+Math.sin(a)*(r-2),cy-Math.cos(a)*(r-2)); g.lineTo(cx+Math.sin(a)*(r-6),cy-Math.cos(a)*(r-6)); g.stroke(); }
+  g.restore();
+}
+function readout(x,y,lines,highlight){
+  g.save();
+  g.font="700 17px system-ui,Segoe UI,Arial";
+  let w=0; for(const l of lines) w=Math.max(w,g.measureText(l).width);
+  rr(x,y,w+20,lines.length*24+10,9); g.fillStyle= highlight ? "rgba(255,240,180,.97)" : "rgba(255,255,255,.95)"; g.fill();
+  g.strokeStyle= highlight ? "#cf9420" : "#9aa3b8"; g.lineWidth=1.5; g.stroke();
+  g.fillStyle="#1b2236"; g.textBaseline="middle"; g.textAlign="left";
+  lines.forEach((l,i)=>g.fillText(l,x+10,y+5+12+i*24));
+  g.restore();
+}
+
+function drawCar(px,py,len,wid,col){
+  g.save(); g.translate(px,py);
+  g.fillStyle="rgba(0,0,0,.25)"; rr(-len/2+2,-wid/2+3,len,wid,wid*0.35); g.fill();
+  g.fillStyle=col; rr(-len/2,-wid/2,len,wid,wid*0.35); g.fill();
+  g.strokeStyle="rgba(0,0,0,.45)"; g.lineWidth=1.2; g.stroke();
+  g.fillStyle="#bfe3ff"; rr(len*0.08,-wid*0.36,len*0.2,wid*0.72,3); g.fill();
+  g.fillStyle="rgba(255,255,255,.25)"; rr(-len*0.28,-wid*0.34,len*0.34,wid*0.68,4); g.fill();
+  g.fillStyle="#fff7a8"; g.fillRect(len/2-3,-wid*0.42,3,wid*0.18); g.fillRect(len/2-3,wid*0.24,3,wid*0.18);
+  g.restore();
+}
+
+// Szene in ein Rechteck zeichnen
+function drawScene(sc, R, opts={}){
+  const {x,y,w,h} = R;
+  const sx = w/100;                 // Pixel pro Einheit
+  const X = xx => x + xx*sx;
+  g.save(); g.beginPath(); g.rect(x,y,w,h); g.clip();
+  const m = sc.meas;
+  if(sc.type==="car"){
+    // Gras + Straße
+    g.fillStyle="#5fbf62"; g.fillRect(x,y,w,h);
+    const rh = Math.min(h*0.62, 250), ry = y + h*0.56 - rh/2;
+    g.fillStyle="#7c7f86"; g.fillRect(x,ry,w,rh);
+    g.fillStyle="#e9e9e9"; g.fillRect(x,ry,w,3); g.fillRect(x,ry+rh-3,w,3);
+    g.strokeStyle="#fff"; g.lineWidth=4; g.setLineDash([26,22]); g.beginPath(); g.moveTo(x,ry+rh/2); g.lineTo(x+w,ry+rh/2); g.stroke(); g.setLineDash([]);
+    // Autos
+    const len = 6.2*sx, wid = Math.min(rh*0.3, len*0.5);
+    for(const it of sc.items){
+      const xx = sc.xOf(it.u); if(xx<XMIN||xx>XMAX) continue;
+      drawCar(X(xx), ry+rh/2 + it.y*rh/4, len, wid, it.col);
+    }
+    // Messlinie
+    g.strokeStyle="#e8202a"; g.lineWidth=5; g.setLineDash([14,9]);
+    g.beginPath(); g.moveTo(X(sc.x1),ry-14); g.lineTo(X(sc.x1),ry+rh+14); g.stroke(); g.setLineDash([]);
+    label("Messlinie", X(sc.x1), ry+rh+34, {align:"center", color:"#fff", size:15});
+    // Anzeigen
+    if(m){
+      readout(X(sc.x1)+14, y+12, [`ΔZ = ${m.c1} Autos`, `Δt = ${fmt(m.t)} s`], m.done);
+      stopwatch(X(sc.x1)-38, y+40, 24, m.t, m.running);
+    }
+  } else {
+    // Rohr / Draht
+    const cy = y + h*0.52;
+    const R0 = sc.type==="water" ? Math.min(h*0.34, 22*Math.sqrt(sc.area)) : Math.min(h*0.3, 120);
+    const rad = xx => R0*Math.sqrt(sc.relA(xx));
+    const top=[], bot=[];
+    for(let xx=-2; xx<=102; xx+=1){ top.push([X(xx), cy-rad(xx)]); bot.push([X(xx), cy+rad(xx)]); }
+    g.beginPath(); g.moveTo(top[0][0],top[0][1]); for(const p of top) g.lineTo(p[0],p[1]);
+    for(let i=bot.length-1;i>=0;i--) g.lineTo(bot[i][0],bot[i][1]); g.closePath();
+    if(sc.type==="water"){
+      const gr=g.createLinearGradient(0,cy-R0,0,cy+R0); gr.addColorStop(0,"#2f86d6"); gr.addColorStop(.5,"#58b2f2"); gr.addColorStop(1,"#2a78c4");
+      g.fillStyle=gr;
+    } else {
+      const gr=g.createLinearGradient(0,cy-R0,0,cy+R0); gr.addColorStop(0,"#c9ccd3"); gr.addColorStop(.5,"#fafafa"); gr.addColorStop(1,"#c4c7ce");
+      g.fillStyle=gr;
+    }
+    g.fill();
+    g.lineWidth=4; g.strokeStyle= sc.type==="water" ? "#d9e3ee" : "#111";
+    g.beginPath(); top.forEach((p,i)=> i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.stroke();
+    g.beginPath(); bot.forEach((p,i)=> i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1])); g.stroke();
+    // Testflächen
+    const surfs = [sc.x1]; if(sc.narrow>0.02) surfs.push(sc.x2);
+    surfs.forEach((sxp,idx)=>{
+      const rr_ = rad(sxp);
+      g.save(); g.globalAlpha = idx===1 ? Math.min(1,sc.narrow*1.5) : 1;
+      g.fillStyle = sc.type==="water" ? "rgba(255,255,255,.22)" : "rgba(150,150,150,.45)";
+      g.beginPath(); g.ellipse(X(sxp), cy, rr_*0.32, rr_, 0, 0, Math.PI*2); g.fill();
+      g.setLineDash([9,6]); g.lineWidth=3.5; g.strokeStyle= sc.type==="water" ? "#fff" : "#111"; g.stroke(); g.setLineDash([]);
+      g.restore();
+    });
+    // Teilchen
+    for(const it of sc.items){
+      const xx = sc.xOf(it.u); if(xx<-4||xx>104) continue;
+      const py = cy + it.y*rad(xx)*0.9, px=X(xx);
+      if(sc.type==="water"){
+        g.fillStyle="rgba(255,255,255,.85)"; g.beginPath(); g.arc(px,py,2.6,0,Math.PI*2); g.fill();
+      } else {
+        g.fillStyle="#039be5"; g.beginPath(); g.arc(px,py,10,0,Math.PI*2); g.fill();
+        g.strokeStyle="#039be5"; g.lineWidth=4; g.beginPath(); g.moveTo(px+9,py); g.lineTo(px+19,py); g.stroke();
+        g.beginPath(); g.moveTo(px+26,py); g.lineTo(px+17,py-6.5); g.lineTo(px+17,py+6.5); g.closePath(); g.fill();
+      }
+    }
+    // Beschriftungen
+    const lt = sc.type==="water" ? ["von der Pumpe →","→ zur Pumpe zurück"] : ["vom Minuspol →","→ zum Pluspol"];
+    label(lt[0], x+10, cy+R0+30, {size:14}); label(lt[1], x+w-10, cy+R0+30, {size:14, align:"right"});
+    label(sc.type==="water" ? "Testfläche 1" : "Testfläche 1", X(sc.x1), cy-R0-14, {align:"center", size:14});
+    if(sc.narrow>0.5) label("Testfläche 2", X(sc.x2), cy-R0-14, {align:"center", size:14});
+    if(m){
+      if(sc.type==="water"){
+        readout(X(sc.x1)+14, y+12, [`ΔV = ${fmt(m.vol)} L`, `Δt = ${fmt(m.t)} s`], m.done);
+        if(sc.narrow>0.5) readout(X(sc.x2)-55, Math.min(cy+R0+44, y+h-40), [`ΔV = ${fmt(m.vol)} L`], m.done);
+      } else {
+        readout(X(sc.x1)+14, y+12, [`Punkte: ${m.c1}`, `Δt = ${fmt(m.t)} s`], m.done);
+        if(sc.narrow>0.5) readout(X(sc.x2)-50, Math.min(cy+R0+44, y+h-40), [`Punkte: ${m.c2}`], m.done);
+      }
+      stopwatch(X(sc.x1)-38, y+40, 24, m.t, m.running);
+    }
+  }
+  g.restore();
+  if(opts.title){
+    g.save(); rr(x+8,y+8,44,38,8); g.fillStyle="rgba(255,255,255,.95)"; g.fill();
+    g.fillStyle="#1b2236"; g.font="800 24px system-ui,Arial"; g.textAlign="center"; g.textBaseline="middle"; g.fillText(opts.title,x+30,y+28); g.restore();
+  }
+}
+
+/* ===================== Stationen ===================== */
+const ST = {
+  car:{
+    name:"Straße", obj:"Autos",
+    sliders:[
+      {key:"s", lbl:"Abstand der Autos", min:8, max:25, step:0.5, val:14, ticks:["dicht","locker"]},
+      {key:"v", lbl:"Geschwindigkeit", min:5, max:20, step:0.5, val:12, ticks:["langsam","schnell"]}],
+    narrow:false,
+    modes:[{mode:"time", lbl:"Zeit vorgeben", opts:[10,20,30], unit:"s"},{mode:"amount", lbl:"Anzahl vorgeben", opts:[10,20], unit:"Autos"}],
+    task1:`<p><b>Auftrag:</b> Verändere Abstand und Geschwindigkeit. Wann kommen <i>viele</i> Autos an der Messlinie vorbei?</p>
+           <p>Miss zweimal 10 s lang: einmal mit <b>dichten, langsamen</b> Autos, einmal mit <b>lockeren, schnellen</b> Autos. Was fällt dir auf?</p>`,
+    compares:[
+      {id:"a", lbl:"Vergleich 1", mode:"time", A:{s:12.5,v:15,T:10,t0:0.4}, B:{s:10,v:18,T:10,t0:0.4},
+       q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
+       hint:{A:"Schau auf die Anzahl ΔZ: Beide wurden gleich lang gemessen.", same:"Beide wurden gleich lang gemessen. Wo kamen mehr Autos vorbei?"},
+       jd:{pre:"Je mehr Autos in derselben Zeit vorbeifahren, desto", opts:["größer","kleiner"], ok:0, post:"ist die Verkehrsstromstärke."}},
+      {id:"b", lbl:"Vergleich 2", mode:"amount", A:{s:15,v:15,N:12,t0:1}, B:{s:10,v:15,N:12,t0:2/3},
+       q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
+       hint:{A:"Bei A hat es länger gedauert, bis 12 Autos vorbei waren.", same:"Es kamen zwar gleich viele Autos vorbei, aber nicht in derselben Zeit."},
+       jd:{pre:"Je kürzer die Zeit, in der gleich viele Autos vorbeifahren, desto", opts:["größer","kleiner"], ok:0, post:"ist die Verkehrsstromstärke."}},
+      {id:"c", lbl:"Vergleich 3", mode:"time", A:{s:10,v:15,T:10,t0:0.4}, B:{s:15,v:18,T:20,t0:0.4},
+       q:"Auf welcher Straße ist der Verkehr stärker?", ans:"A",
+       hint:{B:"Bei B wurden zwar mehr Autos gezählt, aber auch doppelt so lange gemessen! Wie viele Autos wären bei B in 10 s vorbeigefahren?", same:"Rechne: Wie viele Autos kommen jeweils in einer Sekunde vorbei?"},
+       jd:{pre:"Um fair zu vergleichen, berechnet man, wie viele Autos", opts:["pro Sekunde","insgesamt"], ok:0, post:"vorbeifahren."}}],
+    formula:{title:"Wie berechnet man die Verkehrsstromstärke?",
+      result:'I<span class="sub">Verkehr</span>', cards:[{id:"x",sym:"ΔZ",txt:"Anzahl der Autos"},{id:"t",sym:"Δt",txt:"Messzeit"}],
+      unitX:"Autos", unitRes:"Autos/s", cmp:"c", qty:"Autos"}
+  },
+  water:{
+    name:"Wasserrohr", obj:"Wasser",
+    sliders:[
+      {key:"area", lbl:"Rohrweite (Querschnitt)", min:10, max:40, step:1, val:20, ticks:["eng","weit"]},
+      {key:"vcm", lbl:"Fließgeschwindigkeit", min:10, max:50, step:1, val:30, ticks:["langsam","schnell"]}],
+    narrow:true, narrowLbl:"Verengung im Rohr",
+    modes:[{mode:"time", lbl:"Zeit vorgeben", opts:[10,20,30], unit:"s"},{mode:"amount", lbl:"Volumen vorgeben", opts:[5,10], unit:"L"}],
+    task1:`<p><b>Auftrag:</b> Durch die Testfläche fließt Wasser. Das Wasservolumen ΔV wird in Litern gemessen.</p>
+           <p>Schalte die <b>Verengung</b> ein und miss erneut. Vergleiche das Volumen an Testfläche 1 und 2 und beobachte, wie schnell das Wasser in der Engstelle fließt.</p>`,
+    compares:[
+      {id:"c", lbl:"Vergleich", mode:"time", A:{area:20,vcm:40,T:10,t0:0}, B:{area:30,vcm:20,T:20,t0:0},
+       q:"In welchem Rohr ist die Wasserströmung stärker?", ans:"A",
+       hint:{B:"Durch B ist zwar mehr Wasser geflossen, aber es wurde auch doppelt so lange gemessen.", same:"Rechne: Wie viel Liter fließen jeweils in einer Sekunde?"},
+       jd:{pre:"Um fair zu vergleichen, berechnet man, wie viel Liter Wasser", opts:["pro Sekunde","insgesamt"], ok:0, post:"durch die Testfläche fließen."}}],
+    formula:{title:"Wie berechnet man die Wasserstromstärke?",
+      result:'I<span class="sub">Wasser</span>', cards:[{id:"x",sym:"ΔV",txt:"Wasservolumen"},{id:"t",sym:"Δt",txt:"Messzeit"}],
+      unitX:"L", unitRes:"L/s", cmp:"c", qty:"Liter"}
+  },
+  wire:{
+    name:"Draht", obj:"Elektronen",
+    sliders:[
+      {key:"s", lbl:"Abstand der Elektronen", min:3, max:12, step:0.5, val:6, ticks:["dicht","locker"]},
+      {key:"v", lbl:"Geschwindigkeit", min:4, max:16, step:0.5, val:9, ticks:["langsam","schnell"]}],
+    narrow:true, narrowLbl:"dünnere Stelle im Draht",
+    modes:[{mode:"time", lbl:"Zeit vorgeben", opts:[10,20,30], unit:"s"},{mode:"amount", lbl:"Anzahl vorgeben", opts:[10,20], unit:"Punkte"}],
+    task1:`<p><b>Achtung:</b> Einzelne Elektronen kann man nicht zählen. <b>Ein Punkt steht deshalb für 10<sup>18</sup> Elektronen.</b></p>
+           <p><b>Auftrag:</b> Miss, wie viele Punkte in einer bestimmten Zeit durch die Testfläche gehen. Schalte auch die dünnere Stelle ein und vergleiche.</p>`,
+    compares:[
+      {id:"c", lbl:"Vergleich", mode:"time", A:{s:5,v:10,T:10,t0:0.4}, B:{s:8,v:12,T:20,t0:0.4},
+       q:"In welchem Draht ist der elektrische Strom stärker?", ans:"A",
+       hint:{B:"Durch B sind zwar mehr Elektronen geflossen, aber es wurde auch doppelt so lange gemessen.", same:"Rechne: Wie viele Punkte kommen jeweils in einer Sekunde vorbei?"},
+       jd:{pre:"Um fair zu vergleichen, berechnet man, wie viel Ladung", opts:["pro Sekunde","insgesamt"], ok:0, post:"durch die Testfläche fließt."}}],
+    formula:null
+  }
+};
+
+/* Zustand */
+const state = {
+  st:"car", step:1,
+  solved:{car:false, water:false, wire:false},
+  scenes:{}, cmpScenes:null, cmpSel:{car:"a", water:"c", wire:"c"},
+  cmpDone:{}, cmpAnswered:{},
+  measMode:{car:"time", water:"time", wire:"time"}, measTarget:{car:10, water:10, wire:10},
+  prot:{car:[], water:[], wire:[]},
+  fx:{}  // Formelbaukasten-Zustand
+};
+for(const k of ["car","water","wire"]){
+  const sc = new Scene(k);
+  for(const sl of ST[k].sliders) sc[sl.key]=sl.val;
+  sc.place(0.5);
+  sc.onDone = s => { addProt(k, s.meas); renderSide(); };
+  state.scenes[k]=sc;
+}
+
+/* ===================== Seitenleiste ===================== */
+const side = $("side");
+function stepButtons(){
+  const st=state.st;
+  const names = ["Ausprobieren","Fair vergleichen", st==="wire" ? "Formeln finden" : "Formel finden"];
+  return `<div class="panel wide"><h2>${ST[st].name}: Schritte</h2><div class="steps">${
+    names.map((n,i)=>`<button class="stepbtn ${state.step===i+1?"on":""}" data-step="${i+1}"><span class="num">${i+1}</span>${n}</button>`).join("")
+  }</div></div>`;
+}
+function addProt(k, m){
+  const p=state.prot[k];
+  if(k==="water") p.unshift({x:fmt(m.vol)+" L", t:fmt(m.t)+" s"});
+  else if(k==="car") p.unshift({x:m.c1+" Autos", t:fmt(m.t)+" s"});
+  else p.unshift({x:m.c1+" Punkte", t:fmt(m.t)+" s"});
+  if(p.length>5) p.pop();
+}
+function meterHTML(k){
+  const sc=state.scenes[k];
+  if(!state.solved[k]) return `<div class="small" style="margin-top:6px">🔒 Ein Messgerät für die Stromstärke erscheint, wenn du in Schritt 3 die Formel gefunden hast.</div>`;
+  if(k==="car") return `<div class="meter">I<span class="sub">Verkehr</span> = ${fmt(sc.rate(),2)} Autos/s<small>Verkehrsstromstärke-Messgerät</small></div>`;
+  if(k==="water") return `<div class="meter">I<span class="sub">Wasser</span> = ${fmt(sc.rate(),2)} L/s<small>Wasserstromstärke-Messgerät</small></div>`;
+  return `<div class="meter">I = ${fmt(sc.rate()*PAKET*E_CHARGE,2)} A<small>Amperemeter</small></div>`;
+}
+function renderSide(){
+  const st=state.st;
+  if(st==="ov"){ side.innerHTML = `<div class="panel wide task"><h2>Übersicht</h2><p>Hier siehst du die drei Formeln, die du gefunden hast, nebeneinander.</p><p>Noch nicht gefundene Formeln sind mit „?“ markiert.</p></div>`; return; }
+  const S=ST[st], sc=state.scenes[st];
+  let h = stepButtons();
+  if(state.step===1){
+    const running = sc.meas && sc.meas.running;
+    h += `<div class="panel wide task">${S.task1}</div>`;
+    h += `<div class="panel">`;
+    for(const sl of S.sliders){
+      h += `<div class="slider"><div class="lbl">${sl.lbl}</div><input type="range" data-sl="${sl.key}" min="${sl.min}" max="${sl.max}" step="${sl.step}" value="${sc[sl.key]}" ${running?"disabled":""}>
+            <div class="ticks"><span>${sl.ticks[0]}</span><span>${sl.ticks[1]}</span></div></div>`;
+    }
+    if(S.narrow) h += `<label class="chk"><input type="checkbox" id="cNarrow" ${sc.narrowOn?"checked":""} ${running?"disabled":""}>${S.narrowLbl}</label>`;
+    h += meterHTML(st) + `</div>`;
+    const mm = state.measMode[st]; const md = S.modes.find(x=>x.mode===mm);
+    h += `<div class="panel"><h2>Messung</h2><div class="row">${S.modes.map(x=>`<button class="btn ${x.mode===mm?"on":""}" data-mode="${x.mode}" ${running?"disabled":""}>${x.lbl}</button>`).join("")}</div>
+          <div class="row" style="margin-top:6px">${md.opts.map(o=>`<button class="btn ${o===state.measTarget[st]?"on":""}" data-target="${o}" ${running?"disabled":""}>${o} ${md.unit}</button>`).join("")}</div>
+          <div class="row" style="margin-top:8px"><button class="btn primary" id="bStart" ${running?"disabled":""}>▶ Messung starten</button><button class="btn yellow" id="bClear">↺</button></div>
+          <table class="prot"><tr><th>Nr.</th><th>${st==="water"?"Volumen ΔV":st==="car"?"Anzahl ΔZ":"Punkte"}</th><th>Zeit Δt</th></tr>${
+            state.prot[st].map((p,i)=>`<tr><td>${state.prot[st].length-i}</td><td>${p.x}</td><td>${p.t}</td></tr>`).join("") || `<tr><td colspan="3" class="small">noch keine Messung</td></tr>`
+          }</table></div>`;
+  } else if(state.step===2){
+    const cmps=S.compares, sel=state.cmpSel[st], c=cmps.find(x=>x.id===sel);
+    const key=st+c.id, done=state.cmpDone[key], ans=state.cmpAnswered[key];
+    h += `<div class="panel wide task">`;
+    if(cmps.length>1) h += `<div class="row" style="margin-bottom:8px">${cmps.map(x=>`<button class="btn ${x.id===sel?"on":""}" data-cmp="${x.id}">${x.lbl}${state.cmpAnswered[st+x.id]&&state.cmpAnswered[st+x.id].jd?" ✓":""}</button>`).join("")}</div>`;
+    h += `<p>${c.mode==="time" ? "Bei A und B wird jeweils eine feste <b>Zeit</b> gemessen." : `Bei A und B wird jeweils gestoppt, wenn <b>${c.A.N} ${S.obj}</b> vorbei sind.`}${c.A.T&&c.B.T&&c.A.T!==c.B.T?" <b>Achtung:</b> Die Messzeiten sind verschieden!":""}</p>
+          <button class="btn primary" id="bCmp" ${state.cmpScenes&&state.cmpScenes.running?"disabled":""}>▶ Messung starten</button></div>`;
+    if(done){
+      const r=state.cmpResult;
+      h += `<div class="panel wide"><h2>Messwerte</h2><table class="prot"><tr><th></th><th>${st==="water"?"ΔV":st==="car"?"ΔZ":"Punkte"}</th><th>Δt</th></tr>
+            <tr><td><b>A</b></td><td>${r.A.x}</td><td>${r.A.t}</td></tr><tr><td><b>B</b></td><td>${r.B.x}</td><td>${r.B.t}</td></tr></table>
+            <p class="task" style="margin:8px 0 6px"><b>${c.q}</b></p>
+            <div class="row">${["A","B","same"].map(o=>`<button class="btn ${ans&&ans.choice===o?"on":""}" data-ans="${o}">${o==="same"?"gleich stark":o}</button>`).join("")}</div>
+            <div class="fb ${ans? (ans.choice===c.ans?"ok":"bad"):""} ${ans?"show":""}">${ans? (ans.choice===c.ans? "<b>Richtig!</b>" : (c.hint[ans.choice]||"Noch nicht. Schau dir die Messwerte noch einmal genau an.")) : ""}</div>`;
+      if(ans && ans.choice===c.ans){
+        h += `<p class="task" style="margin:10px 0 6px">Vervollständige: ${c.jd.pre} <b>…</b> ${c.jd.post}</p>
+              <div class="row">${c.jd.opts.map((o,i)=>`<button class="btn ${ans.jd===i+1||ans.jdWrong===i+1?"on":""}" data-jd="${i}">${o}</button>`).join("")}</div>
+              ${ans.jd ? `<div class="fb ok show">${c.jd.pre} <b>${c.jd.opts[c.jd.ok]}</b> ${c.jd.post}<br><span class="small">Schreibe den Satz auf dein Arbeitsblatt.</span></div>` : ans.jdWrong ? `<div class="fb bad show">Überlege noch einmal.</div>`:""}`;
+      }
+      h += `</div>`;
+    }
+  } else {
+    h += `<div class="panel wide task"><p><b>Auftrag:</b> Die Stromstärke soll angeben, wie stark der Strom ist. Baue aus den Kärtchen eine Rechnung.</p>
+          <p>Tippe ein Kärtchen an, um es in das nächste freie Feld zu legen. Tippe ein Feld an, um es wieder zu leeren. Wähle auch die Rechenart.</p>
+          <p>Mit <b>„Testen“</b> wird deine Rechnung mit den Messwerten aus Schritt 2 überprüft.</p></div>`;
+  }
+  side.innerHTML = h;
+}
+
+side.addEventListener("input", e=>{
+  const t=e.target, st=state.st, sc=state.scenes[st];
+  if(t.dataset.sl){ sc[t.dataset.sl]=parseFloat(t.value); sc.place(0.3); const mt=side.querySelector(".meter"); if(mt) mt.outerHTML=meterHTML(st); }
+});
+side.addEventListener("change", e=>{
+  if(e.target.id==="cNarrow"){ state.scenes[state.st].setNarrow(e.target.checked); }
+});
+side.addEventListener("click", e=>{
+  const b=e.target.closest("button"); if(!b) return;
+  const st=state.st, sc=state.scenes[st];
+  if(b.dataset.step){ setStep(+b.dataset.step); return; }
+  if(b.dataset.mode){ state.measMode[st]=b.dataset.mode; state.measTarget[st]=ST[st].modes.find(x=>x.mode===b.dataset.mode).opts[0]; renderSide(); return; }
+  if(b.dataset.target){ state.measTarget[st]=+b.dataset.target; renderSide(); return; }
+  if(b.id==="bStart"){ sc.place(0.6); sc.startMeasure(state.measMode[st], state.measTarget[st]); renderSide(); return; }
+  if(b.id==="bClear"){ state.prot[st]=[]; sc.meas=null; renderSide(); return; }
+  if(b.dataset.cmp){ state.cmpSel[st]=b.dataset.cmp; setupCompare(); restoreCmp(); renderSide(); return; }
+  if(b.id==="bCmp"){ runCompare(); renderSide(); return; }
+  if(b.dataset.ans){
+    const c=ST[st].compares.find(x=>x.id===state.cmpSel[st]); const key=st+c.id;
+    state.cmpAnswered[key]={choice:b.dataset.ans}; renderSide(); return;
+  }
+  if(b.dataset.jd){
+    const c=ST[st].compares.find(x=>x.id===state.cmpSel[st]); const a=state.cmpAnswered[st+c.id];
+    const i=+b.dataset.jd; if(i===c.jd.ok){ a.jd=i+1; a.jdWrong=0; } else { a.jdWrong=i+1; a.jd=0; } renderSide(); return;
+  }
+});
+
+/* ===================== Vergleich (Schritt 2) ===================== */
+function makeCmpScene(st, cfg, mode){
+  const sc=new Scene(st);
+  if(st==="water"){ sc.area=cfg.area; sc.vcm=cfg.vcm; } else { sc.s=cfg.s; sc.v=cfg.v; }
+  sc.buildMap(); sc.place(cfg.t0);
+  sc.paused=true;
+  sc.cfg=cfg;
+  return sc;
+}
+function setupCompare(){
+  const st=state.st; if(st==="ov") return;
+  const c=ST[st].compares.find(x=>x.id===state.cmpSel[st]);
+  const A=makeCmpScene(st,c.A,c.mode), B=makeCmpScene(st,c.B,c.mode);
+  A.meas={mode:c.mode, target:c.mode==="time"?c.A.T:c.A.N, t:0,c1:0,c2:0,vol:0,done:false,running:false};
+  B.meas={mode:c.mode, target:c.mode==="time"?c.B.T:c.B.N, t:0,c1:0,c2:0,vol:0,done:false,running:false};
+  state.cmpScenes={A,B,c,running:false};
+}
+function resText(st,m){
+  return {x: st==="water"? fmt(m.vol)+" L" : st==="car" ? m.c1+" Autos" : m.c1+" Punkte", t: fmt(m.t)+" s",
+          xv: st==="water"? m.vol : m.c1, tv:m.t};
+}
+function runCompare(){
+  setupCompare();
+  const cs=state.cmpScenes, st=state.st;
+  cs.running=true;
+  let n=0;
+  for(const sc of [cs.A,cs.B]){
+    sc.paused=false; sc.meas.running=true;
+    sc.onDone=()=>{ n++; if(n===2){ cs.running=false; const key=st+cs.c.id; state.cmpDone[key]=true;
+      state.cmpResult={A:resText(st,cs.A.meas), B:resText(st,cs.B.meas)}; state.cmpStore=state.cmpStore||{}; state.cmpStore[key]=state.cmpResult; renderSide(); } };
+  }
+}
+
+/* ===================== Formelbaukasten (Schritt 3) ===================== */
+const OPS = {plus:"+", minus:"−", mal:"·", bruch:"bruch"};
+const opIcon = op => op==="bruch" ? `<svg width="30" height="40" viewBox="0 0 30 40"><rect x="9" y="2" width="12" height="12" rx="2" fill="none" stroke="#1b2236" stroke-width="2.5"/><rect x="2" y="18.5" width="26" height="3" fill="#1b2236"/><rect x="9" y="26" width="12" height="12" rx="2" fill="none" stroke="#1b2236" stroke-width="2.5"/></svg>` : OPS[op];
+function cmpValues(st){
+  // Messwerte aus Vergleich c (feste, exakt berechnete Werte, auch wenn noch nicht gemessen)
+  const c=ST[st].compares.find(x=>x.id==="c");
+  const val = cfg => {
+    if(st==="water") return {x: cfg.area*cfg.vcm/1000*cfg.T, t: cfg.T};
+    const r=cfg.v/cfg.s; return {x: Math.floor((cfg.T-cfg.t0)*r+1e-9)+1, t: cfg.T};
+  };
+  return {A:val(c.A), B:val(c.B), measured: !!state.cmpDone[st+"c"]};
+}
+function fxState(key){ if(!state.fx[key]) state.fx[key]={a:null,b:null,op:null,res:null}; return state.fx[key]; }
+const fracHTML=(a,b)=>`<span class="frac"><span>${a}</span><span class="bar"></span><span>${b}</span></span>`;
+
+function builderHTML(key, cfg){
+  const f=fxState(key);
+  const symOf = id => cfg.cards.find(c=>c.id===id)?.sym || "";
+  const slotA = `<div class="slot ${f.a?"filled":""}" data-slot="a" data-key="${key}">${f.a?symOf(f.a):"?"}</div>`;
+  const slotB = `<div class="slot ${f.b?"filled":""}" data-slot="b" data-key="${key}">${f.b?symOf(f.b):"?"}</div>`;
+  let eq;
+  if(f.op==="bruch") eq = `<span class="frac">${slotA}<span class="bar"></span>${slotB}</span>`;
+  else eq = `${slotA}<div class="opslot ${f.op?"filled":""}">${f.op?OPS[f.op]:"?"}</div>${slotB}`;
+  return `<div class="box">
+    <div class="eq"><span>${cfg.result} =</span>${eq}</div>
+    <div style="display:flex;gap:28px;flex-wrap:wrap;margin-top:10px">
+      <div><div class="small" style="color:#b8c0e0;margin-bottom:4px">Kärtchen</div><div class="cards">${cfg.cards.map(c=>`<button class="card ${f.a===c.id||f.b===c.id?"used":""}" data-card="${c.id}" data-key="${key}"><b>${c.sym}</b><span>${c.txt}</span></button>`).join("")}</div></div>
+      <div><div class="small" style="color:#b8c0e0;margin-bottom:4px">Rechenart</div><div class="cards">${Object.keys(OPS).map(o=>`<button class="opbtn ${f.op===o?"on":""}" data-op="${o}" data-key="${key}" aria-label="${o}">${opIcon(o)}</button>`).join("")}</div></div>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn primary" data-test="${key}" ${f.a&&f.b&&f.op?"":"disabled"}>Testen</button><button class="btn yellow" data-reset="${key}">↺ neu</button></div>
+    <div class="fb ${f.res?f.res.cls:""} ${f.res?"show":""}" style="color:#1b2236">${f.res?f.res.html:""}</div>
+  </div>`;
+}
+
+// Auswertung einer gebauten Rechnung
+function evaluate(key){
+  const f=fxState(key), st=state.st;
+  const cfg = formulaCfg(key);
+  const X = cfg.cards[0], T = cfg.cards[1];
+  const a=f.a, b=f.b, op=f.op;
+  const nameOf = id => cfg.cards.find(c=>c.id===id).sym;
+  // Sonderfall Ladung: ΔQ = N · e
+  if(cfg.kind==="charge"){
+    if(op==="mal"){ return {cls:"ok", ok:true, html:`<b>Richtig!</b> Jedes Elektron trägt die Elementarladung e. Zwei Elektronen tragen e + e = 2 · e, N Elektronen also <b>ΔQ = N · e</b>.<br>Hier ist die Rechenart ein <b>Produkt</b>, kein Bruch.`}; }
+    if(op==="plus"||op==="minus") return {cls:"bad", html:`N ist eine Anzahl, e ist eine Ladung (in C). Eine Anzahl und eine Ladung kann man nicht ${op==="plus"?"addieren":"subtrahieren"}.`};
+    return {cls:"bad", html:`Überlege: Ein Elektron hat die Ladung e. Welche Ladung haben 2 Elektronen, welche 3 Elektronen? Je mehr Elektronen, desto mehr Ladung. Passt da ein Bruch?`};
+  }
+  if(op==="plus"||op==="minus") return {cls:"bad", html:`${nameOf(a)} und ${nameOf(b)} haben verschiedene Einheiten (${cfg.unitX} und s). Größen mit verschiedenen Einheiten kann man nicht ${op==="plus"?"addieren":"subtrahieren"}.`};
+  if(a===b) return {cls:"bad", html:"Du hast zweimal dasselbe Kärtchen verwendet."};
+  const cv = cfg.values;
+  const fmtX = v => cfg.kind==="current" ? fmt(v,1)+" C" : (cfg.unitX==="L"? fmt(v,1)+" L" : v+" "+cfg.unitX);
+  const calc = (p) => {
+    if(op==="mal") return p.x*p.t;
+    if(a==="x") return p.x/p.t; return p.t/p.x;
+  };
+  const vA=calc(cv.A), vB=calc(cv.B);
+  const show = (p,v) => {
+    const xs=fmtX(p.x), ts=fmt(p.t,0)+" s";
+    const w = t => `<span style="display:inline-flex;align-items:center;gap:8px">${t}</span>`;
+    if(op==="mal") return w(`${xs} · ${ts} = ${fmt(v,1)}`);
+    if(a==="x") return w(`${fracHTML(xs,ts)} = ${fmt(v,2)}`);
+    return w(`${fracHTML(ts,xs)} = ${fmt(v,3)}`);
+  };
+  const tab = `<table class="testtab"><tr><th></th><th>Messwerte (Schritt 2)</th><th>deine Rechnung</th></tr>
+     <tr><td><b>A</b></td><td>${fmtX(cv.A.x)} in ${fmt(cv.A.t,0)} s</td><td>${show(cv.A,vA)}</td></tr>
+     <tr><td><b>B</b></td><td>${fmtX(cv.B.x)} in ${fmt(cv.B.t,0)} s</td><td>${show(cv.B,vB)}</td></tr></table>`;
+  const strongerByCalc = vA>vB ? "A" : "B";
+  if(op==="bruch" && a==="x"){
+    return {cls:"ok", ok:true, html:`<b>Richtig, es ist ein Bruch!</b> Nach deiner Rechnung ist bei A der Strom stärker – genau wie in Schritt 2.${tab}
+      <p style="margin:8px 0 0">${cfg.xMore} Und: Je größer die Zeit Δt für dieselbe Menge, desto kleiner die Stromstärke. Deshalb steht ${nameOf("x")} im <b>Zähler</b> und Δt im <b>Nenner</b>.</p>`};
+  }
+  if(op==="mal"){
+    return {cls:"bad", html:`Nach deiner Rechnung wäre bei <b>B</b> der Strom stärker. In Schritt 2 hast du aber herausgefunden: Bei <b>A</b> ist er stärker.${tab}
+      <p style="margin:8px 0 0">Denk an deinen Je-desto-Satz: Wenn dieselbe Menge <b>mehr Zeit</b> braucht, ist der Strom <b>schwächer</b>. Mit einem Produkt würde das Ergebnis aber immer größer, je länger man misst. Welche Rechenart passt besser?</p>`};
+  }
+  // Bruch, aber verkehrt herum
+  return {cls:"bad", html:`Ein Bruch ist eine gute Idee! Aber nach deiner Rechnung wäre bei <b>${strongerByCalc}</b> der Strom stärker.${tab}
+    <p style="margin:8px 0 0">Bei deinem Bruch gilt: Je mehr ${cfg.qty} in derselben Zeit, desto <b>kleiner</b> das Ergebnis. Das passt nicht zu deinem Je-desto-Satz. Was gehört in den Zähler, was in den Nenner?</p>`};
+}
+function formulaCfg(key){
+  const st=state.st;
+  if(key==="car"||key==="water"){
+    const F=ST[key].formula, v=cmpValues(key);
+    return {...F, kind:"flow", values:v, xMore: key==="car" ? "Je mehr Autos in derselben Zeit, desto größer die Stromstärke." : "Je mehr Wasser in derselben Zeit, desto größer die Stromstärke."};
+  }
+  if(key==="wireQ") return {result:"ΔQ", cards:[{id:"x",sym:"N",txt:"Anzahl Elektronen"},{id:"t",sym:"e",txt:"Elementarladung"}], kind:"charge", unitX:""};
+  // wireI
+  const v=cmpValues("wire");
+  const conv = p => ({x:p.x*PAKET*E_CHARGE, t:p.t});
+  return {result:"I", cards:[{id:"x",sym:"ΔQ",txt:"Ladung"},{id:"t",sym:"Δt",txt:"Messzeit"}], kind:"current", unitX:"C", qty:"Ladung",
+          values:{A:conv(v.A), B:conv(v.B)}, xMore:"Je mehr Ladung in derselben Zeit, desto größer die Stromstärke."};
+}
+
+function renderOverlay(){
+  const ov=$("overlay"), st=state.st;
+  if(st==="ov"){ ov.classList.add("show"); ov.innerHTML=overviewHTML(); return; }
+  if(state.step!==3){ ov.classList.remove("show"); return; }
+  ov.classList.add("show");
+  let h="";
+  const v = st!=="wire" ? cmpValues(st) : cmpValues("wire");
+  const notMeasured = !v.measured ? `<div class="fb info show" style="color:#1b2236;margin-bottom:12px">Tipp: Mache zuerst Schritt 2 (Vergleich${st==="car"?" 3":""}). Mit diesen Messwerten wird deine Rechnung getestet.</div>` : "";
+  if(st==="car"||st==="water"){
+    const F=ST[st].formula;
+    h += `<h1>${F.title}</h1><p class="lead">Die Stromstärke soll angeben, wie stark der ${st==="car"?"Verkehr":"Wasserstrom"} ist. Welche Rechnung passt zu deinen Je-desto-Sätzen aus Schritt 2?</p>${notMeasured}`;
+    h += builderHTML(st, F);
+    if(state.solved[st]) h += solvedBox(st);
+  } else {
+    h += `<h1>Wie berechnet man die elektrische Stromstärke?</h1>
+      <p class="lead">Ein Punkt steht für 10<sup>18</sup> Elektronen. Die Anzahl der Elektronen ist also N = Punkte · 10<sup>18</sup>. Man rechnet aber nicht mit der Anzahl, sondern mit der <b>Ladung ΔQ</b>, die durch die Testfläche fließt.</p>${notMeasured}
+      <p class="lead" style="margin-bottom:6px"><b>Teil 1:</b> Wie berechnet man die Ladung ΔQ von N Elektronen? (Erinnere dich an die Elementarladung e.)</p>`;
+    h += builderHTML("wireQ", formulaCfg("wireQ"));
+    const q = state.fx.wireQ && state.fx.wireQ.res && state.fx.wireQ.res.ok;
+    if(q){
+      h += `<p class="lead" style="margin-bottom:6px"><b>Teil 2:</b> Jetzt die Stromstärke I aus der Ladung ΔQ und der Zeit Δt. Zum Testen: A: 20 Punkte → ΔQ = 20 · 10<sup>18</sup> · 1,6 · 10<sup>−19</sup> C = 3,2 C.</p>`;
+      h += builderHTML("wireI", formulaCfg("wireI"));
+    }
+    if(state.solved.wire) h += solvedBox("wire");
+  }
+  ov.innerHTML=h;
+}
+function solvedBox(st){
+  if(st==="car") return `<div class="box"><div class="result">I<span class="sub">Verkehr</span> = ${fracHTML("ΔZ","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Autos pro Sekunde (Autos/s)</span></div>
+    <p class="lead" style="margin:10px 0 0">Im Schritt 1 gibt es jetzt ein Messgerät. Probiere: Findest du zwei verschiedene Einstellungen (dicht und langsam, locker und schnell) mit <b>derselben</b> Verkehrsstromstärke?</p><button class="btn primary" data-goto="water">Weiter zum Wasserrohr →</button></div>`;
+  if(st==="water") return `<div class="box"><div class="result">I<span class="sub">Wasser</span> = ${fracHTML("ΔV","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Liter pro Sekunde (L/s)</span></div>
+    <p class="lead" style="margin:10px 0 0">Im Schritt 1 gibt es jetzt ein Messgerät. Schalte die Verengung ein: Ändert sich die Wasserstromstärke? Was ändert sich?</p><button class="btn primary" data-goto="wire">Weiter zum Draht →</button></div>`;
+  return `<div class="box"><div class="result">I = ${fracHTML("ΔQ","Δt")} = ${fracHTML("N · e","Δt")}</div>
+    <p class="lead" style="margin:10px 0 0">Die Einheit ist Coulomb pro Sekunde. Dafür gibt es einen eigenen Namen: <b>1 C/s = 1 A (Ampere)</b>.<br>
+    A: I = 3,2 C : 10 s = 0,32 A &nbsp;&nbsp; B: I = 4,8 C : 20 s = 0,24 A</p>
+    <p class="lead" style="margin:6px 0 0">Im Schritt 1 gibt es jetzt ein Amperemeter. In Wirklichkeit bewegen sich die Elektronen übrigens sehr langsam, meist weniger als 1 mm pro Sekunde!</p>
+    <button class="btn primary" data-goto="ov">Zur Übersicht →</button></div>`;
+}
+function overviewHTML(){
+  const s=state.solved;
+  const q='<td class="q">?</td>';
+  return `<h1 style="margin:0 0 12px">Drei Ströme im Vergleich</h1>
+  <table class="ovt">
+    <tr><th></th><th>Straße</th><th>Wasserrohr</th><th>Draht</th></tr>
+    <tr><th>Was strömt?</th><td>Autos</td><td>Wasser</td><td>Elektronen (Ladung)</td></tr>
+    <tr><th>Wo wird gemessen?</th><td>Messlinie</td><td>Testfläche</td><td>Testfläche (Leiterquerschnitt)</td></tr>
+    <tr><th>Was wird gemessen?</th><td>Anzahl ΔZ der Autos<br>und Zeit Δt</td><td>Volumen ΔV<br>und Zeit Δt</td><td>Ladung ΔQ = N · e<br>und Zeit Δt</td></tr>
+    <tr><th>Stromstärke</th>${s.car?`<td>I<span class="sub">Verkehr</span> = ${fracHTML("ΔZ","Δt")}</td>`:q}${s.water?`<td>I<span class="sub">Wasser</span> = ${fracHTML("ΔV","Δt")}</td>`:q}${s.wire?`<td>I = ${fracHTML("ΔQ","Δt")}</td>`:q}</tr>
+    <tr><th>Einheit</th>${s.car?"<td>Autos/s</td>":q}${s.water?"<td>L/s</td>":q}${s.wire?"<td>C/s = A (Ampere)</td>":q}</tr>
+  </table>
+  <p class="lead" style="margin-top:16px">Gemeinsam ist allen drei Strömen: Die Stromstärke gibt an, <b>wie viel pro Zeit</b> durch eine Messstelle strömt. Gleiche Stromstärke heißt aber nicht gleiche Geschwindigkeit: Dichte, langsame Teilchen können denselben Strom ergeben wie lockere, schnelle.</p>`;
+}
+
+$("overlay").addEventListener("click", e=>{
+  const b=e.target.closest("[data-key],[data-test],[data-reset],[data-goto]"); if(!b) return;
+  if(b.dataset.goto){ setStation(b.dataset.goto); if(b.dataset.goto!=="ov") setStep(1); return; }
+  const key=b.dataset.key||b.dataset.test||b.dataset.reset; const f=fxState(key);
+  if(b.dataset.test){
+    const r=evaluate(key); f.res=r;
+    if(r.ok){
+      if(key==="car"||key==="water") state.solved[key]=true;
+      if(key==="wireI") state.solved.wire=true;
+      updateTabs();
+    }
+  } else if(b.dataset.reset){ state.fx[key]={a:null,b:null,op:null,res:null}; }
+  else if(b.dataset.card){ const id=b.dataset.card; if(f.a!==id && f.b!==id){ if(!f.a) f.a=id; else if(!f.b) f.b=id; } f.res=null; }
+  else if(b.dataset.slot){ f[b.dataset.slot]=null; f.res=null; }
+  else if(b.dataset.op){ f.op=b.dataset.op; f.res=null; }
+  const sc=$("overlay").scrollTop; renderOverlay(); $("overlay").scrollTop=sc;
+  if(b.dataset.test && fxState(key).res && fxState(key).res.ok){ const o=$("overlay"); setTimeout(()=>o.scrollTo({top:o.scrollHeight, behavior:"smooth"}),60); }
+});
+
+/* ===================== Navigation ===================== */
+function updateTabs(){
+  document.querySelectorAll(".tab").forEach(t=>{ t.classList.toggle("on", t.dataset.st===state.st); t.classList.toggle("solved", !!state.solved[t.dataset.st]); });
+}
+function setStation(st){
+  state.st=st; updateTabs();
+  if(st!=="ov") setupCompare();
+  $("vnote").style.display = st==="ov" ? "none":"block";
+  renderSide(); renderOverlay();
+}
+function restoreCmp(){ const key=state.st+state.cmpSel[state.st]; if(state.cmpStore&&state.cmpStore[key]) state.cmpResult=state.cmpStore[key]; }
+function setStep(n){
+  state.step=n;
+  if(n===2 && !state.cmpScenes) setupCompare();
+  if(n===2){ setupCompare(); restoreCmp(); }
+  renderSide(); renderOverlay();
+}
+$("tabs").addEventListener("click", e=>{ const b=e.target.closest(".tab"); if(b) setStation(b.dataset.st); });
+
+/* ===================== Hauptschleife ===================== */
+let last=performance.now();
+function frame(now){
+  let dt=(now-last)/1000; last=now; dt=Math.min(dt,0.05);
+  const st=state.st;
+  for(const k in state.scenes) state.scenes[k].update(dt);   // alle Stationen laufen weiter (auch laufende Messungen)
+  g.clearRect(0,0,CW,CH);
+  if(st!=="ov" && state.step!==3){
+    if(state.step===1){
+      const sc=state.scenes[st];
+      drawScene(sc,{x:0,y:0,w:CW,h:CH});
+    } else if(state.cmpScenes){
+      const cs=state.cmpScenes; cs.A.update(dt); cs.B.update(dt);
+      const hh=(CH-6)/2;
+      drawScene(cs.A,{x:0,y:0,w:CW,h:hh},{title:"A"});
+      drawScene(cs.B,{x:0,y:hh+6,w:CW,h:hh},{title:"B"});
+      g.fillStyle="#26315e"; g.fillRect(0,hh,CW,6);
+    }
+  } else if(st!=="ov") {
+    // Hintergrund der Formel-Seite: Szene ruhig weiterlaufen lassen, abgedunkelt
+    const sc=state.scenes[st]; drawScene(sc,{x:0,y:0,w:CW,h:CH});
+    g.fillStyle="rgba(10,17,48,.9)"; g.fillRect(0,0,CW,CH);
+  } else { g.fillStyle="#0a1130"; g.fillRect(0,0,CW,CH); }
+  // Messung in Schritt 1 läuft: Seitenleiste gelegentlich nicht neu bauen (nur am Ende über onDone)
+  requestAnimationFrame(frame);
+}
+window.addEventListener("resize", fit);
+fit(); setStation("car"); setStep(1);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
