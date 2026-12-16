@@ -534,13 +534,13 @@ const ST = {
   water:{
     name:"Wasserrohr", obj:"Wasser",
     sliders:[
-      {key:"area", lbl:"Rohrweite (Querschnitt)", min:15, max:45, step:15, val:30, ticks:["eng","weit"]},
-      {key:"vcm", lbl:"Wasserpumpe", min:15, max:45, step:15, val:30, ticks:["schwach","stark"]}],
+      {key:"area", lbl:"Rohrweite (Querschnitt)", min:10, max:40, step:1, val:20, ticks:["eng","weit"]},
+      {key:"vcm", lbl:"Wasserpumpe", min:10, max:50, step:1, val:30, ticks:["schwach","stark"]}],
     narrow:true, narrowLbl:"Verengung im Rohr",
     task1:"", intro:"Gemessen wird das Wasservolumen ΔV (in Litern), das durch die Testfläche fließt.",
     tasks:[
-      {txt:"Miss 10 s lang mit <u>engem</u> Rohr und <u>starker</u> Wasserpumpe.", test:p=>p.area<30 && p.vcm>30, need:"Für a) brauchst du ein enges Rohr (Regler ganz nach links) und eine starke Wasserpumpe (Regler ganz nach rechts)."},
-      {txt:"Miss 10 s lang mit <u>weitem</u> Rohr und <u>schwacher</u> Wasserpumpe.", test:p=>p.area>30 && p.vcm<30, need:"Für b) brauchst du ein weites Rohr (Regler ganz nach rechts) und eine schwache Wasserpumpe (Regler ganz nach links)."},
+      {txt:"Miss 10 s lang mit <u>engem</u> Rohr und <u>starker</u> Wasserpumpe.", test:p=>p.area<25 && p.vcm>30, need:"Für a) brauchst du ein enges Rohr (Regler nach links) und eine starke Wasserpumpe (Regler nach rechts)."},
+      {txt:"Miss 10 s lang mit <u>weitem</u> Rohr und <u>schwacher</u> Wasserpumpe.", test:p=>p.area>25 && p.vcm<30, need:"Für b) brauchst du ein weites Rohr (Regler nach rechts) und eine schwache Wasserpumpe (Regler nach links)."},
       {txt:"Vergleiche das Volumen ΔV und die Geschwindigkeit des Wassers bei a) und b)."}],
     compares:[
       {id:"c", lbl:"Vergleich", mode:"time", A:{area:20,vcm:40,T:10,t0:0}, B:{area:30,vcm:20,T:20,t0:0},
@@ -554,13 +554,13 @@ const ST = {
   wire:{
     name:"Draht", obj:"Elektronen",
     sliders:[
-      {key:"s", lbl:"Abstand der Elektronen", min:4, max:8, step:2, val:6, ticks:["dicht","locker"]},
-      {key:"v", lbl:"Geschwindigkeit", min:6, max:12, step:3, val:9, ticks:["langsam","schnell"]}],
+      {key:"s", lbl:"Abstand der Elektronen", min:3, max:12, step:0.5, val:6, ticks:["dicht","locker"]},
+      {key:"v", lbl:"Geschwindigkeit", min:4, max:16, step:0.5, val:9, ticks:["langsam","schnell"]}],
     narrow:true, narrowLbl:"dünnere Stelle im Draht",
     intro:"Gemessen wird die Anzahl N der Elektronen, die durch die Testfläche fließen.",
     tasks:[
-      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Elektronen.", test:p=>p.s<6 && p.v<9, need:"Für a) brauchst du dichte, langsame Elektronen: Schiebe beide Regler ganz nach links."},
-      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Elektronen.", test:p=>p.s>6 && p.v>9, need:"Für b) brauchst du lockere, schnelle Elektronen: Schiebe beide Regler ganz nach rechts."},
+      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Elektronen.", test:p=>p.s<7.5 && p.v<10, need:"Für a) brauchst du dichte, langsame Elektronen: Schiebe beide Regler nach links (unter die Mitte)."},
+      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Elektronen.", test:p=>p.s>7.5 && p.v>10, need:"Für b) brauchst du lockere, schnelle Elektronen: Schiebe beide Regler nach rechts (über die Mitte)."},
       {txt:"Vergleiche die Anzahl N bei a) und b)."}],
     task1:`<div class="achtung"><span class="red">Achtung!</span> Einzelne Elektronen kann man nicht zählen. Dies ist nur ein Modell zur Veranschaulichung: Jede blaue Kugel steht für 10<sup>18</sup> Elektronen.</div>`,
     compares:[
@@ -756,7 +756,7 @@ side.addEventListener("change", e=>{
   if(e.target.id==="cNarrow"){
     const st=state.st; state.scenes[st].setNarrow(e.target.checked);
     if(e.target.checked && state.solved[st] && !state.narrowReady[st] && !state.narrowTimer[st]){
-      state.narrowTimer[st]=setTimeout(()=>{ state.narrowReady[st]=true; updateTabs(); if(state.st===st) renderSide(); }, 30000);
+      state.narrowTimer[st]=setTimeout(()=>{ state.narrowReady[st]=true; updateTabs(); if(state.st===st) renderSide(); }, 20000);
     }
     renderSide();
   }
@@ -1061,6 +1061,7 @@ $("tabs").addEventListener("click", e=>{ const b=e.target.closest(".tab"); if(b 
 /* ===================== Hauptschleife ===================== */
 let last=performance.now();
 function frame(now){
+  const vn=document.getElementById("vnote"); if(vn){ const d=(state.st==="car"||state.st==="water")?"none":""; if(vn.style.display!==d) vn.style.display=d; }
   let dt=(now-last)/1000; last=now; dt=Math.min(dt,0.05);
   const st=state.st;
   for(const k in state.scenes) state.scenes[k].update(dt);   // alle Stationen laufen weiter (auch laufende Messungen)
