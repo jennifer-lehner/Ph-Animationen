@@ -423,7 +423,7 @@ function drawScene(sc, R, opts={}){
     // Anzeigen
     if(m){
       readout(X(sc.x1)+14, y+12, [`ΔZ = ${m.c1} Autos`, `Δt = ${fmt(m.t)} s`], m.done);
-      stopwatch(X(sc.x1)-38, y+40, 24, m.t, m.running);
+      if(!(sc.type==="wire" && opts.meters && state.solved.wire)) stopwatch(X(sc.x1)-38, y+40, 24, m.t, m.running);
     }
   } else {
     // Rohr / Draht
@@ -468,7 +468,7 @@ function drawScene(sc, R, opts={}){
       }
     }
     // Beschriftungen
-    const lt = sc.type==="water" ? ["von der Pumpe →","→ zur Pumpe zurück"] : ["vom Minuspol →","→ zum Pluspol"];
+    const lt = sc.type==="water" ? ["von der Wasserpumpe →","→ zur Wasserpumpe zurück"] : ["vom Minuspol →","→ zum Pluspol"];
     label(lt[0], x+10, cy+R0+30, {size:14}); label(lt[1], x+w-10, cy+R0+30, {size:14, align:"right"});
     if(h>450) label("Testfläche 1", X(sc.x1), cy-R0-14, {align:"center", size:14});
     if(sc.narrow>0.5) label("Testfläche 2", X(sc.x2), cy-R0-14, {align:"center", size:14});
@@ -487,11 +487,11 @@ function drawScene(sc, R, opts={}){
       if(sc.type==="water"){
         readout(X(sc.x1)+14, y+12, [`ΔV = ${fmt(m.vol)} L`, `Δt = ${fmt(m.t)} s`], m.done);
         if(sc.narrow>0.5) readout(X(sc.x2)-55, Math.min(cy+R0+44, y+h-40), [`ΔV = ${fmt(m.vol)} L`], m.done);
-      } else {
+      } else if(!(opts.meters && state.solved.wire)) {
         readout(X(sc.x1)+14, y+12, [`N = ${nE(m.c1)} Elektronen`, `Δt = ${fmt(m.t)} s`], m.done);
         if(sc.narrow>0.5) readout(X(sc.x2)-90, Math.min(cy+R0+44, y+h-40), [`N = ${nE(m.c2)} Elektronen`], m.done);
       }
-      stopwatch(X(sc.x1)-38, y+40, 24, m.t, m.running);
+      if(!(sc.type==="wire" && opts.meters && state.solved.wire)) stopwatch(X(sc.x1)-38, y+40, 24, m.t, m.running);
     }
   }
   g.restore();
@@ -506,14 +506,14 @@ const ST = {
   car:{
     name:"Straße", obj:"Autos",
     sliders:[
-      {key:"s", lbl:"Abstand der Autos", min:8, max:25, step:0.5, val:14, ticks:["dicht","locker"]},
-      {key:"v", lbl:"Geschwindigkeit", min:5, max:20, step:0.5, val:12, ticks:["langsam","schnell"]}],
+      {key:"s", lbl:"Abstand der Autos", min:10, max:20, step:5, val:15, ticks:["dicht","locker"]},
+      {key:"v", lbl:"Geschwindigkeit", min:8, max:16, step:4, val:12, ticks:["langsam","schnell"]}],
     narrow:false,
     task1:"", intro:"",
     tasks:[
       {txt:"Verändere Abstand und Geschwindigkeit. Wann kommen <i>viele</i> Autos an der Messlinie vorbei?"},
-      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Autos.", test:p=>p.s<16.5 && p.v<12.5, need:"Für b) brauchst du dichte, langsame Autos: Schiebe beide Regler nach links (unter die Mitte)."},
-      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Autos. Vergleiche die Anzahl ΔZ mit b).", test:p=>p.s>16.5 && p.v>12.5, need:"Für c) brauchst du lockere, schnelle Autos: Schiebe beide Regler nach rechts (über die Mitte)."}],
+      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Autos.", test:p=>p.s<15 && p.v<12, need:"Für b) brauchst du dichte, langsame Autos: Schiebe beide Regler ganz nach links."},
+      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Autos. Vergleiche die Anzahl ΔZ mit b).", test:p=>p.s>15 && p.v>12, need:"Für c) brauchst du lockere, schnelle Autos: Schiebe beide Regler ganz nach rechts."}],
     compares:[
       {id:"a", lbl:"Vergleich 1", mode:"time", A:{s:12.5,v:15,T:10,t0:0.4}, B:{s:10,v:18,T:10,t0:0.4},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
@@ -534,13 +534,13 @@ const ST = {
   water:{
     name:"Wasserrohr", obj:"Wasser",
     sliders:[
-      {key:"area", lbl:"Rohrweite (Querschnitt)", min:10, max:40, step:1, val:20, ticks:["eng","weit"]},
-      {key:"vcm", lbl:"Pumpe", min:10, max:50, step:1, val:30, ticks:["schwach","stark"]}],
+      {key:"area", lbl:"Rohrweite (Querschnitt)", min:15, max:45, step:15, val:30, ticks:["eng","weit"]},
+      {key:"vcm", lbl:"Wasserpumpe", min:15, max:45, step:15, val:30, ticks:["schwach","stark"]}],
     narrow:true, narrowLbl:"Verengung im Rohr",
     task1:"", intro:"Gemessen wird das Wasservolumen ΔV (in Litern), das durch die Testfläche fließt.",
     tasks:[
-      {txt:"Miss 10 s lang mit <u>engem</u> Rohr und <u>starker</u> Pumpe.", test:p=>p.area<25 && p.vcm>30, need:"Für a) brauchst du ein enges Rohr (Regler nach links) und eine starke Pumpe (Regler nach rechts)."},
-      {txt:"Miss 10 s lang mit <u>weitem</u> Rohr und <u>schwacher</u> Pumpe.", test:p=>p.area>25 && p.vcm<30, need:"Für b) brauchst du ein weites Rohr (Regler nach rechts) und eine schwache Pumpe (Regler nach links)."},
+      {txt:"Miss 10 s lang mit <u>engem</u> Rohr und <u>starker</u> Wasserpumpe.", test:p=>p.area<30 && p.vcm>30, need:"Für a) brauchst du ein enges Rohr (Regler ganz nach links) und eine starke Wasserpumpe (Regler ganz nach rechts)."},
+      {txt:"Miss 10 s lang mit <u>weitem</u> Rohr und <u>schwacher</u> Wasserpumpe.", test:p=>p.area>30 && p.vcm<30, need:"Für b) brauchst du ein weites Rohr (Regler ganz nach rechts) und eine schwache Wasserpumpe (Regler ganz nach links)."},
       {txt:"Vergleiche das Volumen ΔV und die Geschwindigkeit des Wassers bei a) und b)."}],
     compares:[
       {id:"c", lbl:"Vergleich", mode:"time", A:{area:20,vcm:40,T:10,t0:0}, B:{area:30,vcm:20,T:20,t0:0},
@@ -554,13 +554,13 @@ const ST = {
   wire:{
     name:"Draht", obj:"Elektronen",
     sliders:[
-      {key:"s", lbl:"Abstand der Elektronen", min:3, max:12, step:0.5, val:6, ticks:["dicht","locker"]},
-      {key:"v", lbl:"Geschwindigkeit", min:4, max:16, step:0.5, val:9, ticks:["langsam","schnell"]}],
+      {key:"s", lbl:"Abstand der Elektronen", min:4, max:8, step:2, val:6, ticks:["dicht","locker"]},
+      {key:"v", lbl:"Geschwindigkeit", min:6, max:12, step:3, val:9, ticks:["langsam","schnell"]}],
     narrow:true, narrowLbl:"dünnere Stelle im Draht",
     intro:"Gemessen wird die Anzahl N der Elektronen, die durch die Testfläche fließen.",
     tasks:[
-      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Elektronen.", test:p=>p.s<7.5 && p.v<10, need:"Für a) brauchst du dichte, langsame Elektronen: Schiebe beide Regler nach links (unter die Mitte)."},
-      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Elektronen.", test:p=>p.s>7.5 && p.v>10, need:"Für b) brauchst du lockere, schnelle Elektronen: Schiebe beide Regler nach rechts (über die Mitte)."},
+      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Elektronen.", test:p=>p.s<6 && p.v<9, need:"Für a) brauchst du dichte, langsame Elektronen: Schiebe beide Regler ganz nach links."},
+      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Elektronen.", test:p=>p.s>6 && p.v>9, need:"Für b) brauchst du lockere, schnelle Elektronen: Schiebe beide Regler ganz nach rechts."},
       {txt:"Vergleiche die Anzahl N bei a) und b)."}],
     task1:`<div class="achtung"><span class="red">Achtung!</span> Einzelne Elektronen kann man nicht zählen. Dies ist nur ein Modell zur Veranschaulichung: Jede blaue Kugel steht für 10<sup>18</sup> Elektronen.</div>`,
     compares:[
@@ -658,11 +658,11 @@ function meterValue(k, which){
 function meterHTML(k){
   if(!state.solved[k]) return `<div class="small" style="margin-top:6px">🔒 Ein Messgerät für die Stromstärke erscheint, wenn du in Schritt 3 die Formel gefunden hast.</div>`;
   const sc=state.scenes[k];
-  if(k==="car") return `<div class="meter"><span class="isym"><span class="sym">I</span><sub>Verkehr</sub></span> = ${meterValue(k)}<small>Verkehrsstromstärke-Messgerät</small></div>`;
+  if(k==="car") return `<div class="meter"><span class="isym"><span class="sym">I</span><sub>Verkehr</sub></span> = <span class="mval">${meterValue(k)}</span><small>Verkehrsstromstärke-Messgerät</small></div>`;
   const nm = i => k==="water" ? `<span class="isym"><span class="sym">I</span><sub>Wasser,${i}</sub></span>` : `<span class="isym"><span class="sym">I</span><sub>${i}</sub></span>`;
   const dev = k==="water" ? "Wasserstromstärke-Messgerät" : "Amperemeter";
-  let h = `<div class="meter">${nm(1)} = ${meterValue(k)}<small>${dev} an Testfläche 1</small></div>`;
-  if(sc.narrowOn) h += `<div class="meter">${nm(2)} = ${meterValue(k)}<small>${dev} an Testfläche 2</small></div>`;
+  let h = `<div class="meter">${nm(1)} = <span class="mval">${meterValue(k)}</span><small>${dev} an Testfläche 1</small></div>`;
+  h += `<div class="meter m2" style="display:${sc.narrow>0.5?"block":"none"}">${nm(2)} = <span class="mval">${meterValue(k)}</span><small>${dev} an Testfläche 2</small></div>`;
   return h;
 }
 function nextButtonTop(st){
@@ -732,7 +732,7 @@ function renderSide(){
       if(ans && ans.choice===c.ans){
         h += `<p class="task" style="margin:10px 0 6px">Vervollständige: ${c.jd.pre} <b>…</b> ${c.jd.post}</p>
               <div class="row">${c.jd.opts.map((o,i)=>`<button class="btn ${ans.jd===i+1||ans.jdWrong===i+1?"on":""}" data-jd="${i}">${o}</button>`).join("")}</div>
-              ${ans.jd ? `<div class="fb ok show">${c.jd.pre} <b>${c.jd.opts[c.jd.ok]}</b> ${c.jd.post}</div><p class="red" style="margin:6px 0 0">Schreibe den Satz auf dein Arbeitsblatt.</p>` : ans.jdWrong ? `<div class="fb bad show">Überlege noch einmal.</div>`:""}`;
+              ${ans.jd ? `<div class="fb ok show">${c.jd.pre} <b>${c.jd.opts[c.jd.ok]}</b> ${c.jd.post}</div><p class="red" style="margin:6px 0 0">Vervollständige den Satz auf deinem Arbeitsblatt.</p>` : ans.jdWrong ? `<div class="fb bad show">Überlege noch einmal.</div>`:""}`;
         if(ans.jd){
           if(step2Done(st)) h += `<button class="btn next glow" data-step="3">Gehe weiter zu 3 →</button>`;
           else if(nextOpen) h += `<button class="btn next glow" data-cmp="${nextOpen.id}">Weiter zu ${nextOpen.lbl} →</button>`;
@@ -756,7 +756,7 @@ side.addEventListener("change", e=>{
   if(e.target.id==="cNarrow"){
     const st=state.st; state.scenes[st].setNarrow(e.target.checked);
     if(e.target.checked && state.solved[st] && !state.narrowReady[st] && !state.narrowTimer[st]){
-      state.narrowTimer[st]=setTimeout(()=>{ state.narrowReady[st]=true; updateTabs(); if(state.st===st) renderSide(); }, 5000);
+      state.narrowTimer[st]=setTimeout(()=>{ state.narrowReady[st]=true; updateTabs(); if(state.st===st) renderSide(); }, 30000);
     }
     renderSide();
   }
@@ -1081,6 +1081,11 @@ function frame(now){
     const sc=state.scenes[st]; drawScene(sc,{x:0,y:0,w:CW,h:CH});
     g.fillStyle="rgba(10,17,48,.9)"; g.fillRect(0,0,CW,CH);
   } else { g.fillStyle="#0a1130"; g.fillRect(0,0,CW,CH); }
+  if(st!=="ov" && state.solved[st]){
+    const sc=state.scenes[st], t=meterValue(st);
+    document.querySelectorAll("#side .mval").forEach(e=>{ if(e.textContent!==t) e.textContent=t; });
+    const m2=document.querySelector("#side .m2"); if(m2){ const d=sc.narrow>0.5?"block":"none"; if(m2.style.display!==d) m2.style.display=d; }
+  }
   // Messung in Schritt 1 läuft: Seitenleiste gelegentlich nicht neu bauen (nur am Ende über onDone)
   requestAnimationFrame(frame);
 }
