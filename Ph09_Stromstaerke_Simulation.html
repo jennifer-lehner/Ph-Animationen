@@ -83,6 +83,13 @@
     font-variant-numeric:tabular-nums;text-align:center}
   .meter small{display:block;font-size:11.5px;color:#b8c0e0;font-weight:500}
   .sub{font-size:.72em;vertical-align:-0.25em}
+  sub{font-size:.62em;vertical-align:sub;line-height:0}
+  .sym{font-family:"Times New Roman",Georgia,serif;font-style:italic;font-weight:700}
+  .tab.locked{opacity:.55}
+  .tab .lock{display:none}
+  .tab.locked .lock{display:inline}
+  .red{font-size:15px}
+  .ok{color:var(--ok);font-weight:800}
   sup{font-size:.7em}
 
   /* Formelbaukasten (Overlay auf der Bühne) */
@@ -136,8 +143,8 @@
   <section class="stagecol">
     <nav class="tabs" id="tabs">
       <button class="tab" data-st="car"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="3" width="28" height="12" rx="4" fill="#e03b3b"/><rect x="15" y="5" width="7" height="8" rx="2" fill="#bfe3ff"/></svg>1 Straße <span class="done">✓</span></button>
-      <button class="tab" data-st="water"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#4aa3e8"/><circle cx="9" cy="9" r="1.8" fill="#fff"/><circle cx="17" cy="8" r="1.8" fill="#fff"/><circle cx="23" cy="10" r="1.8" fill="#fff"/></svg>2 Wasserrohr <span class="done">✓</span></button>
-      <button class="tab" data-st="wire"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#cfd3da"/><circle cx="9" cy="9" r="3" fill="#039be5"/><circle cx="20" cy="9" r="3" fill="#039be5"/></svg>3 Draht <span class="done">✓</span></button>
+      <button class="tab" data-st="water"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#4aa3e8"/><circle cx="9" cy="9" r="1.8" fill="#fff"/><circle cx="17" cy="8" r="1.8" fill="#fff"/><circle cx="23" cy="10" r="1.8" fill="#fff"/></svg>2 Wasserrohr <span class="done">✓</span><span class="lock">🔒</span></button>
+      <button class="tab" data-st="wire"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#cfd3da"/><circle cx="9" cy="9" r="3" fill="#039be5"/><circle cx="20" cy="9" r="3" fill="#039be5"/></svg>3 Draht <span class="done">✓</span><span class="lock">🔒</span></button>
       <button class="tab" data-st="ov">Übersicht</button>
     </nav>
     <div class="view" id="view">
@@ -365,6 +372,16 @@ function readout(x,y,lines,highlight){
   g.restore();
 }
 
+function meterBox(cx,cy,sub,val){
+  g.save();
+  const fI="italic 700 18px 'Times New Roman',Georgia,serif", fS="700 12px system-ui,Segoe UI,Arial", fV="700 16px system-ui,Segoe UI,Arial";
+  g.font=fI; const wI=g.measureText("I").width; g.font=fS; const wS=g.measureText(sub).width; g.font=fV; const rest=" = "+val; const wV=g.measureText(rest).width;
+  const w=wI+wS+wV+24; const x0=cx-w/2;
+  rr(x0,cy-16,w,32,8); g.fillStyle="#1b2236"; g.fill(); g.strokeStyle="#7dffa1"; g.lineWidth=1.5; g.stroke();
+  g.fillStyle="#7dffa1"; g.textBaseline="alphabetic"; g.textAlign="left";
+  g.font=fI; g.fillText("I",x0+12,cy+6); g.font=fS; g.fillText(sub,x0+12+wI+1,cy+10); g.font=fV; g.fillText(rest,x0+12+wI+wS+2,cy+6);
+  g.restore();
+}
 function drawCar(px,py,len,wid,col){
   g.save(); g.translate(px,py);
   g.fillStyle="rgba(0,0,0,.25)"; rr(-len/2+2,-wid/2+3,len,wid,wid*0.35); g.fill();
@@ -457,6 +474,12 @@ function drawScene(sc, R, opts={}){
       label(`v ≈ ${Math.round(v1)} cm/s`, X(sc.x1), cy+R0+52, {align:"center", size:14, color:"#ffe48a"});
       if(sc.narrow>0.5) label(`v ≈ ${Math.round(v1/sc.relA(sc.x2))} cm/s`, X(sc.x2), Math.min(cy+R0+96, y+h-12), {align:"center", size:14, color:"#ffe48a"});
     }
+    if(opts.meters && state.solved[sc.type]){
+      const val = sc.type==="water" ? fmt(sc.rate(),2)+" L/s" : fmt(sc.rate()*PAKET*E_CHARGE,2)+" A";
+      const nm = i => sc.type==="water" ? `Wasser,${i}` : String(i);
+      meterBox(X(sc.x1), cy+R0+(sc.type==="water"?86:62), nm(1), val);
+      if(sc.narrow>0.5) meterBox(X(sc.x2), Math.min(cy+R0+(sc.type==="water"?134:92), y+h-22), nm(2), val);
+    }
     if(m){
       if(sc.type==="water"){
         readout(X(sc.x1)+14, y+12, [`ΔV = ${fmt(m.vol)} L`, `Δt = ${fmt(m.t)} s`], m.done);
@@ -483,11 +506,11 @@ const ST = {
       {key:"s", lbl:"Abstand der Autos", min:8, max:25, step:0.5, val:14, ticks:["dicht","locker"]},
       {key:"v", lbl:"Geschwindigkeit", min:5, max:20, step:0.5, val:12, ticks:["langsam","schnell"]}],
     narrow:false,
-    modes:[{mode:"time", lbl:"Zeit vorgeben", opts:[10,20,30], unit:"s"},{mode:"amount", lbl:"Anzahl vorgeben", opts:[10,20], unit:"Autos"}],
-    task1:`<div class="aufg">Aufgabe:<ol type="a">
-           <li>Verändere Abstand und Geschwindigkeit. Wann kommen <i>viele</i> Autos an der Messlinie vorbei?</li>
-           <li>Miss 10 s lang mit <u>dichten, langsamen</u> Autos.</li>
-           <li>Miss 10 s lang mit <u>lockeren, schnellen</u> Autos. Versuche, auf ungefähr dieselbe Anzahl zu kommen.</li></ol></div>`,
+    task1:"", intro:"",
+    tasks:[
+      {txt:"Verändere Abstand und Geschwindigkeit. Wann kommen <i>viele</i> Autos an der Messlinie vorbei?"},
+      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Autos.", test:p=>p.s<16.5 && p.v<12.5, need:"Für b) brauchst du dichte, langsame Autos: Schiebe beide Regler nach links (unter die Mitte)."},
+      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Autos. Vergleiche die Anzahl ΔZ mit b).", test:p=>p.s>16.5 && p.v>12.5, need:"Für c) brauchst du lockere, schnelle Autos: Schiebe beide Regler nach rechts (über die Mitte)."}],
     compares:[
       {id:"a", lbl:"Vergleich 1", mode:"time", A:{s:12.5,v:15,T:10,t0:0.4}, B:{s:10,v:18,T:10,t0:0.4},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
@@ -496,13 +519,13 @@ const ST = {
       {id:"b", lbl:"Vergleich 2", mode:"amount", A:{s:15,v:15,N:12,t0:1}, B:{s:10,v:15,N:12,t0:2/3},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
        hint:{A:"Bei A hat es länger gedauert, bis 12 Autos vorbei waren.", same:"Es kamen zwar gleich viele Autos vorbei, aber nicht in derselben Zeit."},
-       jd:{pre:"Je kürzer die Zeit, in der gleich viele Autos vorbeifahren, desto", opts:["größer","kleiner"], ok:0, post:"ist die Verkehrsstromstärke."}},
+       jd:{pre:"Je", opts:["kleiner","größer"], ok:0, post:"die Zeit ist, in der gleich viele Autos vorbeifahren, desto größer ist die Verkehrsstromstärke."}},
       {id:"c", lbl:"Vergleich 3", mode:"time", A:{s:10,v:15,T:10,t0:0.4}, B:{s:15,v:18,T:20,t0:0.4},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"A",
        hint:{B:"Bei B wurden zwar mehr Autos gezählt, aber auch doppelt so lange gemessen! Wie viele Autos wären bei B in 10 s vorbeigefahren?", same:"Rechne: Wie viele Autos kommen jeweils in einer Sekunde vorbei?"},
-       jd:{pre:"Um sinnvoll zu vergleichen, berechnet man, wie viele Autos", opts:["pro Sekunde","insgesamt"], ok:0, post:"vorbeifahren."}}],
+       jd:{pre:"Um A und B direkt zu vergleichen, berechnet man, wie viele Autos", opts:["pro Sekunde","insgesamt"], ok:0, post:"vorbeifahren."}}],
     formula:{title:"Wie berechnet man die Verkehrsstromstärke?",
-      result:'I<span class="sub">Verkehr</span>', cards:[{id:"x",sym:"ΔZ",txt:"Anzahl der Autos"},{id:"t",sym:"Δt",txt:"Messzeit"}],
+      result:'<span class="sym">I</span><sub>Verkehr</sub>', cards:[{id:"x",sym:"ΔZ",txt:"Anzahl der Autos"},{id:"t",sym:"Δt",txt:"Messzeit"}],
       unitX:"Autos", unitRes:"Autos/s", cmp:"c", qty:"Autos"}
   },
   water:{
@@ -511,18 +534,18 @@ const ST = {
       {key:"area", lbl:"Rohrweite (Querschnitt)", min:10, max:40, step:1, val:20, ticks:["eng","weit"]},
       {key:"vcm", lbl:"Pumpe", min:10, max:50, step:1, val:30, ticks:["schwach","stark"]}],
     narrow:true, narrowLbl:"Verengung im Rohr",
-    modes:[{mode:"time", lbl:"Zeit vorgeben", opts:[10,20,30], unit:"s"},{mode:"amount", lbl:"Volumen vorgeben", opts:[5,10], unit:"L"}],
-    task1:`<div class="aufg">Aufgabe: Gemessen wird das Wasservolumen ΔV (in Litern), das durch die Testfläche fließt.<ol type="a">
-           <li>Starte ohne Verengung eine Messung für 10 s an Testfläche 1.</li>
-           <li>Schalte die Verengung ein und miss erneut 10 s.</li>
-           <li>Vergleiche: Wie viel Wasser fließt mit und ohne Verengung? Wie viel fließt an Testfläche 1 und 2? Wo fließt das Wasser schneller?</li></ol></div>`,
+    task1:"", intro:"Gemessen wird das Wasservolumen ΔV (in Litern), das durch die Testfläche fließt.",
+    tasks:[
+      {txt:"Miss 10 s lang mit <u>engem</u> Rohr und <u>starker</u> Pumpe.", test:p=>p.area<25 && p.vcm>30, need:"Für a) brauchst du ein enges Rohr (Regler nach links) und eine starke Pumpe (Regler nach rechts)."},
+      {txt:"Miss 10 s lang mit <u>weitem</u> Rohr und <u>schwacher</u> Pumpe.", test:p=>p.area>25 && p.vcm<30, need:"Für b) brauchst du ein weites Rohr (Regler nach rechts) und eine schwache Pumpe (Regler nach links)."},
+      {txt:"Vergleiche das Volumen ΔV und die Geschwindigkeit des Wassers bei a) und b)."}],
     compares:[
       {id:"c", lbl:"Vergleich", mode:"time", A:{area:20,vcm:40,T:10,t0:0}, B:{area:30,vcm:20,T:20,t0:0},
        q:"In welchem Rohr ist die Wasserströmung stärker?", ans:"A",
        hint:{B:"Durch B ist zwar mehr Wasser geflossen, aber es wurde auch doppelt so lange gemessen.", same:"Rechne: Wie viel Liter fließen jeweils in einer Sekunde?"},
-       jd:{pre:"Um sinnvoll zu vergleichen, berechnet man, wie viel Liter Wasser", opts:["pro Sekunde","insgesamt"], ok:0, post:"durch die Testfläche fließen."}}],
+       jd:{pre:"Um A und B direkt zu vergleichen, berechnet man, wie viel Liter Wasser", opts:["pro Sekunde","insgesamt"], ok:0, post:"durch die Testfläche fließen."}}],
     formula:{title:"Wie berechnet man die Wasserstromstärke?",
-      result:'I<span class="sub">Wasser</span>', cards:[{id:"x",sym:"ΔV",txt:"Wasservolumen"},{id:"t",sym:"Δt",txt:"Messzeit"}],
+      result:'<span class="sym">I</span><sub>Wasser</sub>', cards:[{id:"x",sym:"ΔV",txt:"Wasservolumen"},{id:"t",sym:"Δt",txt:"Messzeit"}],
       unitX:"L", unitRes:"L/s", cmp:"c", qty:"Liter"}
   },
   wire:{
@@ -531,17 +554,17 @@ const ST = {
       {key:"s", lbl:"Abstand der Elektronen", min:3, max:12, step:0.5, val:6, ticks:["dicht","locker"]},
       {key:"v", lbl:"Geschwindigkeit", min:4, max:16, step:0.5, val:9, ticks:["langsam","schnell"]}],
     narrow:true, narrowLbl:"dünnere Stelle im Draht",
-    modes:[{mode:"time", lbl:"Zeit vorgeben", opts:[10,20,30], unit:"s"},{mode:"amount", lbl:"Anzahl vorgeben", opts:[10,20], unit:"· 10¹⁸ e⁻"}],
-    task1:`<div class="achtung"><span class="red">Achtung!</span> Einzelne Elektronen kann man nicht zählen. Dies ist nur ein Modell zur Veranschaulichung: Jede blaue Kugel steht für 10<sup>18</sup> Elektronen.</div>
-           <div class="aufg">Aufgabe: Gemessen wird die Anzahl N der Elektronen, die durch die Testfläche fließen.<ol type="a">
-           <li>Starte ohne dünnere Stelle eine Messung für 10 s an Testfläche 1.</li>
-           <li>Schalte die dünnere Stelle ein und miss erneut 10 s.</li>
-           <li>Vergleiche: Wie viele Elektronen fließen mit und ohne dünnere Stelle? Wie viele an Testfläche 1 und 2? Wo sind die Elektronen schneller?</li></ol></div>`,
+    intro:"Gemessen wird die Anzahl N der Elektronen, die durch die Testfläche fließen.",
+    tasks:[
+      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Elektronen.", test:p=>p.s<7.5 && p.v<10, need:"Für a) brauchst du dichte, langsame Elektronen: Schiebe beide Regler nach links (unter die Mitte)."},
+      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Elektronen.", test:p=>p.s>7.5 && p.v>10, need:"Für b) brauchst du lockere, schnelle Elektronen: Schiebe beide Regler nach rechts (über die Mitte)."},
+      {txt:"Vergleiche die Anzahl N bei a) und b)."}],
+    task1:`<div class="achtung"><span class="red">Achtung!</span> Einzelne Elektronen kann man nicht zählen. Dies ist nur ein Modell zur Veranschaulichung: Jede blaue Kugel steht für 10<sup>18</sup> Elektronen.</div>`,
     compares:[
-      {id:"c", lbl:"Vergleich 1", mode:"time", A:{s:5,v:10,T:10,t0:0.4}, B:{s:8,v:12,T:20,t0:0.4},
-       q:"In welchem Draht ist der elektrische Strom stärker?", ans:"A",
-       hint:{B:"Durch B sind zwar mehr Elektronen geflossen, aber es wurde auch doppelt so lange gemessen.", same:"Rechne: Wie viele Elektronen kommen jeweils in einer Sekunde vorbei?"},
-       jd:{pre:"Um sinnvoll zu vergleichen, berechnet man, wie viel Ladung", opts:["pro Sekunde","insgesamt"], ok:0, post:"durch die Testfläche fließt."}},
+      {id:"c", lbl:"Vergleich 1", mode:"time", A:{s:8,v:12,T:20,t0:0.4}, B:{s:5,v:10,T:10,t0:0.4},
+       q:"In welchem Draht ist der elektrische Strom stärker?", ans:"B",
+       hint:{A:"Durch A sind zwar mehr Elektronen geflossen, aber es wurde auch doppelt so lange gemessen.", same:"Rechne: Wie viele Elektronen kommen jeweils in einer Sekunde vorbei?"},
+       jd:{pre:"Um A und B direkt zu vergleichen, berechnet man, wie viel Ladung", opts:["pro Sekunde","insgesamt"], ok:0, post:"durch die Testfläche fließt."}},
       {id:"d", lbl:"Vergleich 2", mode:"time", A:{s:4,v:6,T:10,t0:0.4}, B:{s:8,v:12,T:10,t0:0.4},
        intro:"A: dichte, langsame Elektronen. B: lockere, schnelle Elektronen. Beide werden 10 s lang gemessen.",
        q:"In welchem Draht ist der elektrische Strom stärker?", ans:"same",
@@ -559,6 +582,7 @@ const state = {
   cmpDone:{}, cmpAnswered:{},
   measMode:{car:"time", water:"time", wire:"time"}, measTarget:{car:10, water:10, wire:10},
   prot:{car:[], water:[], wire:[]}, protCount:{car:0, water:0, wire:0}, solvedAt:{car:0, water:0, wire:0},
+  did:{}, lastMiss:{}, narrowReady:{}, narrowTimer:{},
   fx:{}  // Formelbaukasten-Zustand
 };
 for(const k of ["car","water","wire"]){
@@ -573,25 +597,28 @@ for(const k of ["car","water","wire"]){
 const side = $("side");
 const NEXTST = {car:"water", water:"wire", wire:"ov"};
 const NEXTNAME = {car:"Weiter zum Wasserrohr →", water:"Weiter zum Draht →", wire:"Zur Übersicht →"};
-function step1Done(st){ return state.protCount[st] >= 2; }
+// Schritt 1 ist erledigt, wenn alle Teilaufgaben mit Bedingung erfüllt sind
+function taskDone(st,i){ return !!(state.did[st] && state.did[st][i]); }
+function step1Done(st){ return ST[st].tasks.every((t,i)=>!t.test || taskDone(st,i)); }
 function step2Done(st){ return ST[st].compares.every(c=>{ const a=state.cmpAnswered[st+c.id]; return a && a.jd; }); }
-function measuredAfterSolve(st){ return state.solved[st] && state.protCount[st] > state.solvedAt[st]; }
+function stationDone(st){ return st==="car" ? state.solved.car : !!state.narrowReady[st]; }
+function unlocked(st){ return st==="ov" || st==="car" || (st==="water" && stationDone("car")) || (st==="wire" && stationDone("water")); }
 function glowStep(st){
-  if(state.solved[st]) return measuredAfterSolve(st) ? 0 : 1;
+  if(state.solved[st]) return (st!=="car" && !state.narrowReady[st]) ? 1 : 0;
   if(step2Done(st)) return 3;
   if(step1Done(st)) return 2;
   return 0;
 }
 function stepButtons(){
   const st=state.st, gl=glowStep(st);
-  const names = ["Ausprobieren","Sinnvoll vergleichen", st==="wire" ? "Formeln finden" : "Formel finden"];
+  const names = ["Ausprobieren","Direkter Vergleich", st==="wire" ? "Formeln finden" : "Formel finden"];
   return `<div class="panel wide"><h2>${ST[st].name}: Schritte</h2><div class="steps">${
     names.map((n,i)=>`<button class="stepbtn ${state.step===i+1?"on":""} ${gl===i+1&&state.step!==i+1?"glow":""}" data-step="${i+1}"><span class="num">${i+1}</span>${n}</button>`).join("")
   }</div></div>`;
 }
 // kleines Bild der Schieberegler-Stellungen
 function miniSliders(st, set){
-  const S=ST[st]; let y=0, out="";
+  const S=ST[st]; let out="";
   S.sliders.forEach((sl,i)=>{
     const f=(set[sl.key]-sl.min)/(sl.max-sl.min); const yy=9+i*16;
     out += `<text x="0" y="${yy+3.5}" font-size="9" fill="#5a6480">${sl.ticks[0]}</text>
@@ -609,10 +636,17 @@ function addProt(k, m){
   const I = state.solved[k] ? meterValue(k).split(" ")[0] : null;
   const x = k==="water" ? fmt(m.vol) : k==="car" ? String(m.c1) : `${m.c1} · 10¹⁸`;
   state.protCount[k]++;
+  // Teilaufgaben prüfen (nur 10-s-Messungen ohne Verengung)
+  let hit=false;
+  if(Math.abs(m.target-10)<1e-9 && !set.narrow){
+    state.did[k] = state.did[k] || {};
+    ST[k].tasks.forEach((t,i)=>{ if(t.test && t.test(set)){ if(!state.did[k][i]) hit=true; state.did[k][i]=true; } });
+  }
+  state.lastMiss[k] = !hit && !step1Done(k);
   p.unshift({nr:state.protCount[k], x, t:fmt(m.t), set, I});
   if(p.length>4) p.pop();
 }
-function meterValue(k){
+function meterValue(k, which){
   const sc=state.scenes[k];
   if(k==="car") return fmt(sc.rate(),2)+" Autos/s";
   if(k==="water") return fmt(sc.rate(),2)+" L/s";
@@ -620,9 +654,21 @@ function meterValue(k){
 }
 function meterHTML(k){
   if(!state.solved[k]) return `<div class="small" style="margin-top:6px">🔒 Ein Messgerät für die Stromstärke erscheint, wenn du in Schritt 3 die Formel gefunden hast.</div>`;
-  const nm = k==="car" ? 'I<span class="sub">Verkehr</span>' : k==="water" ? 'I<span class="sub">Wasser</span>' : "I";
-  const dev = k==="car" ? "Verkehrsstromstärke-Messgerät" : k==="water" ? "Wasserstromstärke-Messgerät" : "Amperemeter";
-  return `<div class="meter">${nm} = ${meterValue(k)}<small>${dev}</small></div>`;
+  const sc=state.scenes[k];
+  if(k==="car") return `<div class="meter"><span class="sym">I</span><sub>Verkehr</sub> = ${meterValue(k)}<small>Verkehrsstromstärke-Messgerät</small></div>`;
+  const nm = i => k==="water" ? `<span class="sym">I</span><sub>Wasser,${i}</sub>` : `<span class="sym">I</span><sub>${i}</sub>`;
+  const dev = k==="water" ? "Wasserstromstärke-Messgerät" : "Amperemeter";
+  let h = `<div class="meter">${nm(1)} = ${meterValue(k)}<small>${dev} an Testfläche 1</small></div>`;
+  if(sc.narrowOn) h += `<div class="meter">${nm(2)} = ${meterValue(k)}<small>${dev} an Testfläche 2</small></div>`;
+  return h;
+}
+function nextButtonTop(st){
+  if(state.solved[st]){
+    if(st!=="car" && state.narrowReady[st]) return `<button class="btn next glow" data-gost="${NEXTST[st]}" style="margin-top:0">${NEXTNAME[st]}</button>`;
+    return "";
+  }
+  if(step1Done(st)) return `<button class="btn next glow" data-step="2" style="margin-top:0">Gehe weiter zu 2 →</button>`;
+  return "";
 }
 function renderSide(){
   const st=state.st;
@@ -631,29 +677,36 @@ function renderSide(){
   let h = stepButtons();
   if(state.step===1){
     const running = sc.meas && sc.meas.running;
-    if(state.solved[st]){
-      if(measuredAfterSolve(st)) h += `<button class="btn next glow" data-gost="${NEXTST[st]}" style="margin-top:0">${NEXTNAME[st]}</button>`;
-    } else if(step1Done(st)) h += `<button class="btn next glow" data-step="2" style="margin-top:0">Gehe weiter zu 2 →</button>`;
-    if(state.solved[st]){
-      h += `<div class="panel wide task"><div class="aufg">Aufgabe: Du hast die Formel gefunden! Jetzt gibt es ein Messgerät.<ol type="a">
-            <li>Miss noch einmal und lies die Stromstärke ab.</li>
-            <li>${st==="car" ? "Finde zwei verschiedene Einstellungen (dicht und langsam, locker und schnell) mit ungefähr derselben Verkehrsstromstärke." : st==="water" ? "Schalte die Verengung ein und aus. Wie ändert sich die Wasserstromstärke?" : "Stelle dichte, langsame und lockere, schnelle Elektronen mit ungefähr derselben Stromstärke ein."}</li></ol></div></div>`;
+    h += nextButtonTop(st);
+    const afterFormula = state.solved[st] && st!=="car";
+    if(afterFormula){
+      const nm = st==="water" ? 'I<sub>Wasser,1</sub> und I<sub>Wasser,2</sub>' : 'I<sub>1</sub> und I<sub>2</sub>';
+      h += `<div class="panel wide task"><div class="aufg">Aufgabe: Du hast die Formel gefunden! Jetzt gibt es an beiden Testflächen ein Messgerät.<ol type="a">
+            <li>Schalte die ${st==="water"?"Verengung":"dünnere Stelle"} ein. ${sc.narrowOn?'<span class="ok">✓</span>':""}</li>
+            <li>Vergleiche ${nm} an beiden Testflächen und die Geschwindigkeit ${st==="water"?"des Wassers":"der Elektronen"}.</li>
+            <li>Wie ändert sich die Stromstärke durch die ${st==="water"?"Verengung":"dünnere Stelle"}?</li></ol></div></div>`;
+    } else if(state.solved[st]){
+      h += `<div class="panel wide task"><div class="aufg">Aufgabe: Miss noch einmal und lies die Verkehrsstromstärke ab. Finde zwei verschiedene Einstellungen mit ungefähr derselben Verkehrsstromstärke.</div></div>`;
     } else {
-      h += `<div class="panel wide task">${S.task1}</div>`;
+      const items = S.tasks.map((t,i)=>`<li>${t.txt} ${t.test&&taskDone(st,i)?'<span class="ok">✓</span>':""}</li>`).join("")
+        + `<li style="list-style:none;margin-left:-18px;font-weight:600;${step1Done(st)?"":"opacity:.55"}">d*) freiwillig: Versuche es erneut mit anderen Messzeiten.${step1Done(st)?"":" 🔒"}</li>`;
+      h += `<div class="panel wide task">${S.task1}<div class="aufg">Aufgabe: ${S.intro}<ol type="a">${items}</ol></div>`;
+      if(state.lastMiss[st]){ const open=S.tasks.find((t,i)=>t.test && !taskDone(st,i)); if(open) h += `<div class="fb info show">${open.need}</div>`; }
+      h += `</div>`;
     }
     h += `<div class="panel">`;
     for(const sl of S.sliders){
       h += `<div class="slider"><div class="lbl">${sl.lbl}</div><input type="range" data-sl="${sl.key}" min="${sl.min}" max="${sl.max}" step="${sl.step}" value="${sc[sl.key]}" ${running?"disabled":""}>
             <div class="ticks"><span>${sl.ticks[0]}</span><span>${sl.ticks[1]}</span></div></div>`;
     }
-    if(S.narrow) h += `<label class="chk"><input type="checkbox" id="cNarrow" ${sc.narrowOn?"checked":""} ${running?"disabled":""}>${S.narrowLbl}</label>`;
+    if(afterFormula) h += `<label class="chk"><input type="checkbox" id="cNarrow" ${sc.narrowOn?"checked":""} ${running?"disabled":""}>${S.narrowLbl}</label>`;
     h += meterHTML(st) + `</div>`;
-    const mm = state.measMode[st]; const md = S.modes.find(x=>x.mode===mm);
-    const head = st==="water"?"ΔV in L":st==="car"?"ΔZ":"N";
-    h += `<div class="panel"><h2>Messung${step1Done(st)?'<span class="tick">✓</span>':""}</h2><div class="row">${S.modes.map(x=>`<button class="btn ${x.mode===mm?"on":""}" data-mode="${x.mode}" ${running?"disabled":""}>${x.lbl}</button>`).join("")}</div>
-          <div class="row" style="margin-top:6px">${md.opts.map(o=>`<button class="btn ${o===state.measTarget[st]?"on":""}" data-target="${o}" ${running?"disabled":""}>${o} ${md.unit}</button>`).join("")}</div>
-          <div class="row" style="margin-top:8px"><button class="btn primary" id="bStart" ${running?"disabled":""}>▶ Messung starten</button><button class="btn yellow" id="bClear" aria-label="Messungen löschen">↺</button></div>
-          <table class="prot"><tr><th>Nr.</th><th>Einstellung</th><th>${head}</th><th>Δt in s</th>${state.solved[st]?`<th>I in ${st==="car"?"Autos/s":st==="water"?"L/s":"A"}</th>`:""}</tr>${
+    const free = step1Done(st);
+    h += `<div class="panel"><h2>Messung${step1Done(st)?'<span class="tick">✓</span>':""}</h2>
+          <div class="small" style="margin-bottom:4px">Messzeit</div>
+          <div class="row">${[10,20,30].map(o=>`<button class="btn ${o===state.measTarget[st]?"on":""}" data-target="${o}" ${running||(!free&&o!==10)?"disabled":""}>${o} s${!free&&o!==10?" 🔒":""}</button>`).join("")}</div>
+          <div class="row" style="margin-top:8px"><button class="btn primary" id="bStart" ${running?"disabled":""}>▶ Messung starten</button><button class="btn yellow" id="bClear" aria-label="Messprotokoll leeren">↺</button></div>
+          <table class="prot"><tr><th>Nr.</th><th>Einstellung</th><th>${st==="water"?"ΔV in L":st==="car"?"ΔZ":"N"}</th><th>Δt in s</th>${state.solved[st]?`<th>I in ${st==="car"?"Autos/s":st==="water"?"L/s":"A"}</th>`:""}</tr>${
             state.prot[st].map(p=>`<tr><td>${p.nr}</td><td>${miniSliders(st,p.set)}</td><td>${p.x}</td><td>${p.t}</td>${state.solved[st]?`<td>${p.I||"–"}</td>`:""}</tr>`).join("") || `<tr><td colspan="5" class="small">noch keine Messung</td></tr>`
           }</table></div>`;
   } else if(state.step===2){
@@ -663,7 +716,7 @@ function renderSide(){
     h += `<div class="panel wide task">`;
     if(cmps.length>1) h += `<div class="row" style="margin-bottom:8px">${cmps.map(x=>`<button class="btn ${x.id===sel?"on":""} ${ans&&ans.jd&&nextOpen&&nextOpen.id===x.id?"glow":""}" data-cmp="${x.id}">${x.lbl}${state.cmpAnswered[st+x.id]&&state.cmpAnswered[st+x.id].jd?' <span class="tick">✓</span>':""}</button>`).join("")}</div>`;
     const objN = st==="wire" ? "· 10¹⁸ Elektronen" : S.obj;
-    h += `<div class="aufg" style="margin-bottom:8px">Aufgabe: Starte die Messung und vergleiche A und B.</div>
+    h += `<div class="aufg" style="margin-bottom:8px">Aufgabe: Starte die Messung und vergleiche A und B direkt.</div>
           <p>${c.intro ? c.intro : c.mode==="time" ? "Bei A und B wird jeweils eine feste <b>Zeit</b> gemessen." : `Bei A und B wird jeweils gestoppt, wenn <b>${c.A.N} ${objN}</b> vorbei sind.`}${!c.intro&&c.A.T&&c.B.T&&c.A.T!==c.B.T?" <b>Achtung:</b> Die Messzeiten sind verschieden!":""}</p>
           <button class="btn primary" id="bCmp" ${state.cmpScenes&&state.cmpScenes.running?"disabled":""}>▶ Messung starten</button></div>`;
     if(done){
@@ -677,7 +730,7 @@ function renderSide(){
       if(ans && ans.choice===c.ans){
         h += `<p class="task" style="margin:10px 0 6px">Vervollständige: ${c.jd.pre} <b>…</b> ${c.jd.post}</p>
               <div class="row">${c.jd.opts.map((o,i)=>`<button class="btn ${ans.jd===i+1||ans.jdWrong===i+1?"on":""}" data-jd="${i}">${o}</button>`).join("")}</div>
-              ${ans.jd ? `<div class="fb ok show">${c.jd.pre} <b>${c.jd.opts[c.jd.ok]}</b> ${c.jd.post}<br><span class="red">Schreibe den Satz auf dein Arbeitsblatt.</span></div>` : ans.jdWrong ? `<div class="fb bad show">Überlege noch einmal.</div>`:""}`;
+              ${ans.jd ? `<div class="fb ok show">${c.jd.pre} <b>${c.jd.opts[c.jd.ok]}</b> ${c.jd.post}</div><p class="red" style="margin:6px 0 0">Schreibe den Satz auf dein Arbeitsblatt.</p>` : ans.jdWrong ? `<div class="fb bad show">Überlege noch einmal.</div>`:""}`;
         if(ans.jd){
           if(step2Done(st)) h += `<button class="btn next glow" data-step="3">Gehe weiter zu 3 →</button>`;
           else if(nextOpen) h += `<button class="btn next glow" data-cmp="${nextOpen.id}">Weiter zu ${nextOpen.lbl} →</button>`;
@@ -695,10 +748,16 @@ function renderSide(){
 
 side.addEventListener("input", e=>{
   const t=e.target, st=state.st, sc=state.scenes[st];
-  if(t.dataset.sl){ sc[t.dataset.sl]=parseFloat(t.value); sc.place(0.3); const mt=side.querySelector(".meter"); if(mt) mt.outerHTML=meterHTML(st); }
+  if(t.dataset.sl){ sc[t.dataset.sl]=parseFloat(t.value); sc.place(0.3); const ms=side.querySelectorAll(".meter"); if(ms.length){ const tmp=document.createElement("div"); tmp.innerHTML=meterHTML(st); ms.forEach((m,i)=>{ if(tmp.children[i]) m.innerHTML=tmp.children[i].innerHTML; }); } }
 });
 side.addEventListener("change", e=>{
-  if(e.target.id==="cNarrow"){ state.scenes[state.st].setNarrow(e.target.checked); setTimeout(()=>{ const mt=side.querySelector(".meter"); if(mt) mt.outerHTML=meterHTML(state.st); },700); }
+  if(e.target.id==="cNarrow"){
+    const st=state.st; state.scenes[st].setNarrow(e.target.checked);
+    if(e.target.checked && state.solved[st] && !state.narrowReady[st] && !state.narrowTimer[st]){
+      state.narrowTimer[st]=setTimeout(()=>{ state.narrowReady[st]=true; updateTabs(); if(state.st===st) renderSide(); }, 5000);
+    }
+    renderSide();
+  }
 });
 side.addEventListener("click", e=>{
   const b=e.target.closest("button"); if(!b) return;
@@ -707,7 +766,7 @@ side.addEventListener("click", e=>{
   if(b.dataset.step){ setStep(+b.dataset.step); return; }
   if(b.dataset.mode){ state.measMode[st]=b.dataset.mode; state.measTarget[st]=ST[st].modes.find(x=>x.mode===b.dataset.mode).opts[0]; renderSide(); return; }
   if(b.dataset.target){ state.measTarget[st]=+b.dataset.target; renderSide(); return; }
-  if(b.id==="bStart"){ sc.place(0.6); sc.startMeasure(state.measMode[st], state.measTarget[st]); renderSide(); return; }
+  if(b.id==="bStart"){ sc.place(0.6); sc.startMeasure("time", state.measTarget[st]); state.lastMiss[st]=false; renderSide(); return; }
   if(b.id==="bClear"){ state.prot[st]=[]; sc.meas=null; renderSide(); return; }
   if(b.dataset.cmp){ state.cmpSel[st]=b.dataset.cmp; setupCompare(); restoreCmp(); renderSide(); return; }
   if(b.id==="bCmp"){ runCompare(); renderSide(); return; }
@@ -806,6 +865,7 @@ function evaluate(key){
   const cv = cfg.values;
   const fmtX = v => cfg.kind==="current" ? fmt(v,1)+" C" : (cfg.unitX==="L"? fmt(v,1)+" L" : v+" "+cfg.unitX);
   const nameStr = cfg.kind==="flow" && cfg.unitX==="Autos" ? "Verkehr" : cfg.unitX==="L" ? "Wasserstrom" : "Strom";
+  const right = ST[cfg.station].compares.find(x=>x.id==="c").ans, wrong = right==="A" ? "B" : "A";
   const calc = (p) => {
     if(op==="mal") return p.x*p.t;
     if(a==="x") return p.x/p.t; return p.t/p.x;
@@ -823,29 +883,29 @@ function evaluate(key){
      <tr><td><b>B</b></td><td>${fmtX(cv.B.x)} in ${fmt(cv.B.t,0)} s</td><td>${show(cv.B,vB)}</td></tr></table>`;
   const strongerByCalc = vA>vB ? "A" : "B";
   if(op==="bruch" && a==="x"){
-    return {cls:"ok", ok:true, html:`<b>Richtig, es ist ein Bruch!</b> Nach deiner Messung in Schritt 2 ist bei A der ${nameStr} stärker – und deine Rechnung ergibt das auch.${tab}
+    return {cls:"ok", ok:true, html:`<b>Richtig, es ist ein Bruch!</b> Nach deiner Messung in Schritt 2 ist bei ${right} der ${nameStr} stärker – und deine Rechnung ergibt das auch.${tab}
       <p style="margin:8px 0 0">${cfg.xMore} Und: Je größer die Zeit Δt für dieselbe Menge, desto kleiner die Stromstärke. Deshalb steht ${nameOf("x")} im <b>Zähler</b> und Δt im <b>Nenner</b>.</p>
       <p class="red" style="margin:8px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p>`};
   }
   if(op==="mal"){
-    return {cls:"bad", html:`Nach deiner Messung in Schritt 2 ist bei <b>A</b> der ${nameStr} stärker. Deine Rechnung ergibt aber bei <b>B</b> den größeren Wert.${tab}
+    return {cls:"bad", html:`Nach deiner Messung in Schritt 2 ist bei <b>${right}</b> der ${nameStr} stärker. Deine Rechnung ergibt aber bei <b>${wrong}</b> den größeren Wert.${tab}
       <p style="margin:8px 0 0">Denk an deinen Je-desto-Satz: Wenn dieselbe Menge <b>mehr Zeit</b> braucht, ist der Strom <b>schwächer</b>. Mit einem Produkt würde das Ergebnis aber immer größer, je länger man misst. Welche Rechenart passt besser?</p>`};
   }
   // Bruch, aber verkehrt herum
-  return {cls:"bad", html:`Ein Bruch ist eine gute Idee! Nach deiner Messung in Schritt 2 ist bei <b>A</b> der ${nameStr} stärker. Deine Rechnung ergibt aber bei <b>${strongerByCalc}</b> den größeren Wert.${tab}
+  return {cls:"bad", html:`Ein Bruch ist eine gute Idee! Nach deiner Messung in Schritt 2 ist bei <b>${right}</b> der ${nameStr} stärker. Deine Rechnung ergibt aber bei <b>${strongerByCalc}</b> den größeren Wert.${tab}
     <p style="margin:8px 0 0">Bei deinem Bruch gilt: Je mehr ${cfg.qty} in derselben Zeit, desto <b>kleiner</b> das Ergebnis. Das passt nicht zu deinem Je-desto-Satz. Was gehört in den Zähler, was in den Nenner?</p>`};
 }
 function formulaCfg(key){
   const st=state.st;
   if(key==="car"||key==="water"){
     const F=ST[key].formula, v=cmpValues(key);
-    return {...F, kind:"flow", values:v, xMore: key==="car" ? "Je mehr Autos in derselben Zeit, desto größer die Stromstärke." : "Je mehr Wasser in derselben Zeit, desto größer die Stromstärke."};
+    return {...F, kind:"flow", station:key, values:v, xMore: key==="car" ? "Je mehr Autos in derselben Zeit, desto größer die Stromstärke." : "Je mehr Wasser in derselben Zeit, desto größer die Stromstärke."};
   }
   if(key==="wireQ") return {result:"ΔQ", cards:[{id:"x",sym:"N",txt:"Anzahl Elektronen"},{id:"t",sym:"e",txt:"Elementarladung"}], kind:"charge", unitX:""};
   // wireI
   const v=cmpValues("wire");
   const conv = p => ({x:p.x*PAKET*E_CHARGE, t:p.t});
-  return {result:"I", cards:[{id:"x",sym:"ΔQ",txt:"Ladung"},{id:"t",sym:"Δt",txt:"Messzeit"}], kind:"current", unitX:"C", qty:"Ladung",
+  return {result:"I", station:"wire", cards:[{id:"x",sym:"ΔQ",txt:"Ladung"},{id:"t",sym:"Δt",txt:"Messzeit"}], kind:"current", unitX:"C", qty:"Ladung",
           values:{A:conv(v.A), B:conv(v.B)}, xMore:"Je mehr Ladung in derselben Zeit, desto größer die Stromstärke."};
 }
 
@@ -869,7 +929,7 @@ function renderOverlay(){
     h += builderHTML("wireQ", formulaCfg("wireQ"));
     const q = state.fx.wireQ && state.fx.wireQ.res && state.fx.wireQ.res.ok;
     if(q){
-      h += `<p class="lead" style="margin-bottom:6px"><b>Teil 2:</b> Jetzt die Stromstärke I aus der Ladung ΔQ und der Zeit Δt. Zum Testen aus Vergleich 1: A: N = 20 · 10<sup>18</sup> → ΔQ = 20 · 10<sup>18</sup> · 1,6 · 10<sup>−19</sup> C = 3,2 C.</p>`;
+      h += `<p class="lead" style="margin-bottom:6px"><b>Teil 2:</b> Jetzt die Stromstärke I aus der Ladung ΔQ und der Zeit Δt. Zum Testen aus Vergleich 1:<br>A: N = 30 · 10<sup>18</sup> → ΔQ = 30 · 10<sup>18</sup> · 1,6 · 10<sup>−19</sup> C = 4,8 C<br>B: N = 20 · 10<sup>18</sup> → ΔQ = 20 · 10<sup>18</sup> · 1,6 · 10<sup>−19</sup> C = 3,2 C</p>`;
       h += builderHTML("wireI", formulaCfg("wireI"));
     }
     if(state.solved.wire) h += solvedBox("wire");
@@ -877,28 +937,29 @@ function renderOverlay(){
   ov.innerHTML=h;
 }
 function solvedBox(st){
-  if(st==="car") return `<div class="box"><div class="result">I<span class="sub">Verkehr</span> = ${fracHTML("ΔZ","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Autos pro Sekunde (Autos/s)</span></div>
-    <p class="lead" style="margin:10px 0 0">In Schritt 1 gibt es jetzt ein Messgerät für die Verkehrsstromstärke.</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-gotostep="1">Gehe zurück zu 1 und miss die Stromstärke →</button></div>`;
-  if(st==="water") return `<div class="box"><div class="result">I<span class="sub">Wasser</span> = ${fracHTML("ΔV","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Liter pro Sekunde (L/s)</span></div>
-    <p class="lead" style="margin:10px 0 0">In Schritt 1 gibt es jetzt ein Messgerät für die Wasserstromstärke.</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-gotostep="1">Gehe zurück zu 1 und miss die Stromstärke →</button></div>`;
+  if(st==="car") return `<div class="box"><div class="result"><span class="sym">I</span><sub>Verkehr</sub> = ${fracHTML("ΔZ","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Autos pro Sekunde (Autos/s)</span></div>
+    <p class="lead" style="margin:10px 0 0">In Schritt 1 gibt es jetzt ein Messgerät für die Verkehrsstromstärke.</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-goto="water">Weiter zum Wasserrohr →</button></div>`;
+  if(st==="water") return `<div class="box"><div class="result"><span class="sym">I</span><sub>Wasser</sub> = ${fracHTML("ΔV","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Liter pro Sekunde (L/s)</span></div>
+    <p class="lead" style="margin:10px 0 0">In Schritt 1 gibt es jetzt ein Messgerät für die Wasserstromstärke.</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-gotostep="1">Gehe zurück zu 1 und schalte die ${st==="water"?"Verengung":"dünnere Stelle"} ein →</button></div>`;
   return `<div class="box"><div class="result">I = ${fracHTML("ΔQ","Δt")} = ${fracHTML("N · e","Δt")}</div>
     <p class="lead" style="margin:10px 0 0">Die Einheit ist Coulomb pro Sekunde. Dafür gibt es einen eigenen Namen: <b>1 C/s = 1 A (Ampere)</b>.<br>
-    A: I = 3,2 C : 10 s = 0,32 A &nbsp;&nbsp; B: I = 4,8 C : 20 s = 0,24 A</p>
-    <p class="lead" style="margin:6px 0 0">In Schritt 1 gibt es jetzt ein Amperemeter. In Wirklichkeit bewegen sich die Elektronen übrigens sehr langsam, meist weniger als 1 mm pro Sekunde!</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-gotostep="1">Gehe zurück zu 1 und miss die Stromstärke →</button></div>`;
+    A: I = 4,8 C : 20 s = 0,24 A<br>B: I = 3,2 C : 10 s = 0,32 A</p>
+    <p class="lead" style="margin:6px 0 0">In Schritt 1 gibt es jetzt ein Amperemeter. In Wirklichkeit bewegen sich die Elektronen übrigens sehr langsam, meist weniger als 1 mm pro Sekunde!</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-gotostep="1">Gehe zurück zu 1 und schalte die ${st==="water"?"Verengung":"dünnere Stelle"} ein →</button></div>`;
 }
 function overviewHTML(){
-  const s=state.solved;
-  const q='<td class="q">?</td>';
+  const s=state.solved, q='<td class="q">?</td>';
+  const col = (k, txt) => s[k] ? `<td>${txt}</td>` : q;
+  const row = (th, a, b, c) => `<tr><th>${th}</th>${col("car",a)}${col("water",b)}${col("wire",c)}</tr>`;
   return `<h1 style="margin:0 0 12px">Drei Ströme im Vergleich</h1>
   <table class="ovt">
     <tr><th></th><th>Straße</th><th>Wasserrohr</th><th>Draht</th></tr>
-    <tr><th>Was strömt?</th><td>Autos</td><td>Wasser</td><td>Elektronen (Ladung)</td></tr>
-    <tr><th>Wo wird gemessen?</th><td>Messlinie</td><td>Testfläche</td><td>Testfläche (Leiterquerschnitt)</td></tr>
-    <tr><th>Was wird gemessen?</th><td>Anzahl ΔZ der Autos<br>und Zeit Δt</td><td>Volumen ΔV<br>und Zeit Δt</td><td>Ladung ΔQ = N · e<br>und Zeit Δt</td></tr>
-    <tr><th>Stromstärke</th>${s.car?`<td>I<span class="sub">Verkehr</span> = ${fracHTML("ΔZ","Δt")}</td>`:q}${s.water?`<td>I<span class="sub">Wasser</span> = ${fracHTML("ΔV","Δt")}</td>`:q}${s.wire?`<td>I = ${fracHTML("ΔQ","Δt")}</td>`:q}</tr>
-    <tr><th>Einheit</th>${s.car?"<td>Autos/s</td>":q}${s.water?"<td>L/s</td>":q}${s.wire?"<td>C/s = A (Ampere)</td>":q}</tr>
+    ${row("Was strömt?","Autos","Wasser","Elektronen (Ladung)")}
+    ${row("Wo wird gemessen?","Messlinie","Testfläche","Testfläche (Leiterquerschnitt)")}
+    ${row("Was wird gemessen?","Anzahl ΔZ der Autos<br>und Zeit Δt","Volumen ΔV<br>und Zeit Δt","Ladung ΔQ = N · e<br>und Zeit Δt")}
+    ${row("Stromstärke",`<span class="sym">I</span><sub>Verkehr</sub> = ${fracHTML("ΔZ","Δt")}`,`<span class="sym">I</span><sub>Wasser</sub> = ${fracHTML("ΔV","Δt")}`,`<span class="sym">I</span> = ${fracHTML("ΔQ","Δt")}`)}
+    ${row("Einheit","Autos/s","L/s","C/s = A (Ampere)")}
   </table>
-  <p class="lead" style="margin-top:16px">Gemeinsam ist allen drei Strömen: Die Stromstärke gibt an, <b>wie viel pro Zeit</b> durch eine Messstelle strömt. Gleiche Stromstärke heißt aber nicht gleiche Geschwindigkeit: Dichte, langsame Teilchen können denselben Strom ergeben wie lockere, schnelle.</p>`;
+  ${s.wire ? `<p class="lead" style="margin-top:16px">Gemeinsam ist allen drei Strömen: Die Stromstärke gibt an, <b>wie viel pro Zeit</b> durch eine Messstelle strömt. Gleiche Stromstärke heißt aber nicht gleiche Geschwindigkeit: Dichte, langsame Teilchen können denselben Strom ergeben wie lockere, schnelle.</p>` : `<p class="lead" style="margin-top:16px">Die Fragezeichen verschwinden, sobald du die Formel der jeweiligen Station gefunden hast.</p>`}`;
 }
 
 $("overlay").addEventListener("click", e=>{
@@ -977,7 +1038,7 @@ window.addEventListener("pointercancel", e=>{ if(drag&&drag.ghost) drag.ghost.re
 
 /* ===================== Navigation ===================== */
 function updateTabs(){
-  document.querySelectorAll(".tab").forEach(t=>{ t.classList.toggle("on", t.dataset.st===state.st); t.classList.toggle("solved", !!state.solved[t.dataset.st]); });
+  document.querySelectorAll(".tab").forEach(t=>{ const k=t.dataset.st; t.classList.toggle("on", k===state.st); t.classList.toggle("solved", k!=="ov" && stationDone(k)); t.classList.toggle("locked", !unlocked(k)); });
 }
 function setStation(st){
   state.st=st; updateTabs();
@@ -992,7 +1053,7 @@ function setStep(n){
   if(n===2){ setupCompare(); restoreCmp(); }
   renderSide(); renderOverlay();
 }
-$("tabs").addEventListener("click", e=>{ const b=e.target.closest(".tab"); if(b) setStation(b.dataset.st); });
+$("tabs").addEventListener("click", e=>{ const b=e.target.closest(".tab"); if(b && unlocked(b.dataset.st)){ setStation(b.dataset.st); if(b.dataset.st!=="ov") setStep(1); } });
 
 /* ===================== Hauptschleife ===================== */
 let last=performance.now();
@@ -1004,7 +1065,7 @@ function frame(now){
   if(st!=="ov" && state.step!==3){
     if(state.step===1){
       const sc=state.scenes[st];
-      drawScene(sc,{x:0,y:0,w:CW,h:CH});
+      drawScene(sc,{x:0,y:0,w:CW,h:CH},{meters:true});
     } else if(state.cmpScenes){
       const cs=state.cmpScenes; cs.A.update(dt); cs.B.update(dt);
       const hh=(CH-6)/2;
