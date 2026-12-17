@@ -146,9 +146,9 @@
   <section class="stagecol">
     <nav class="tabs" id="tabs">
       <button class="tab" data-st="car"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="3" width="28" height="12" rx="4" fill="#e03b3b"/><rect x="15" y="5" width="7" height="8" rx="2" fill="#bfe3ff"/></svg>1 Straße <span class="done">✓</span></button>
-      <button class="tab" data-st="water"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#4aa3e8"/><circle cx="9" cy="9" r="1.8" fill="#fff"/><circle cx="17" cy="8" r="1.8" fill="#fff"/><circle cx="23" cy="10" r="1.8" fill="#fff"/></svg>2 Wasserrohr <span class="done">✓</span><span class="lock">🔒</span></button>
-      <button class="tab" data-st="wire"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#cfd3da"/><circle cx="9" cy="9" r="3" fill="#039be5"/><circle cx="20" cy="9" r="3" fill="#039be5"/></svg>3 Draht <span class="done">✓</span><span class="lock">🔒</span></button>
+      <button class="tab" data-st="wire"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#cfd3da"/><circle cx="9" cy="9" r="3" fill="#039be5"/><circle cx="20" cy="9" r="3" fill="#039be5"/></svg>2 Draht <span class="done">✓</span><span class="lock">🔒</span></button>
       <button class="tab" data-st="ov">Übersicht</button>
+      <button class="tab" data-st="water"><svg width="30" height="18" viewBox="0 0 30 18"><rect x="1" y="4" width="28" height="10" rx="5" fill="#4aa3e8"/><circle cx="9" cy="9" r="1.8" fill="#fff"/><circle cx="17" cy="8" r="1.8" fill="#fff"/><circle cx="23" cy="10" r="1.8" fill="#fff"/></svg>* Wasserrohr <span class="done">✓</span><span class="lock">🔒</span></button>
     </nav>
     <div class="view" id="view">
       <canvas id="cv" aria-label="Animation"></canvas>
@@ -512,16 +512,16 @@ const ST = {
     task1:"", intro:"",
     tasks:[
       {txt:"Verändere Abstand und Geschwindigkeit. Wann kommen <i>viele</i> Autos an der Messlinie vorbei?"},
-      {txt:"Miss 10 s lang mit <u>möglichst dichten, langsamen</u> Autos (beide Regler ganz links).", test:p=>p.s<=10 && p.v<=8, need:"Für b) brauchst du möglichst dichte, langsame Autos: Schiebe beide Regler ganz nach links."},
-      {txt:"Miss 10 s lang mit <u>möglichst lockeren, schnellen</u> Autos (beide Regler ganz rechts). Vergleiche die Anzahl ΔZ mit b).", test:p=>p.s>=20 && p.v>=16, need:"Für c) brauchst du möglichst lockere, schnelle Autos: Schiebe beide Regler ganz nach rechts."}],
+      {txt:"Miss 10 s lang mit <u>möglichst dichten, langsamen</u> Autos.", test:p=>p.s<=10 && p.v<=8, need:"Für b) brauchst du möglichst dichte, langsame Autos: Wie musst du die Regler einstellen?"},
+      {txt:"Miss 10 s lang mit <u>möglichst lockeren, schnellen</u> Autos. Vergleiche die Anzahl ΔZ mit b).", test:p=>p.s>=20 && p.v>=16, need:"Für c) brauchst du möglichst lockere, schnelle Autos: Wie musst du die Regler einstellen?"}],
     compares:[
       {id:"a", lbl:"Vergleich 1", mode:"time", A:{s:12.5,v:15,T:10,t0:0.4}, B:{s:10,v:18,T:10,t0:0.4},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
        hint:{A:"Schau auf die Anzahl ΔZ: Beide wurden gleich lang gemessen.", same:"Beide wurden gleich lang gemessen. Wo kamen mehr Autos vorbei?"},
        jd:{pre:"Je mehr Autos in derselben Zeit vorbeifahren, desto", opts:["größer","kleiner"], ok:0, post:"ist die Verkehrsstromstärke."}},
-      {id:"b", lbl:"Vergleich 2", mode:"amount", A:{s:15,v:15,N:12,t0:1}, B:{s:10,v:15,N:12,t0:2/3},
+      {id:"b", lbl:"Vergleich 2", mode:"amount", A:{s:20,v:8,N:8,t0:2.5}, B:{s:8,v:10,N:8,t0:0.8},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
-       hint:{A:"Bei A hat es länger gedauert, bis 12 Autos vorbei waren.", same:"Es kamen zwar gleich viele Autos vorbei, aber nicht in derselben Zeit."},
+       hint:{A:"Bei A hat es länger gedauert, bis 8 Autos vorbei waren.", same:"Es kamen zwar gleich viele Autos vorbei, aber nicht in derselben Zeit."},
        jd:{pre:"Je", opts:["kleiner","größer"], ok:0, post:"die Zeit ist, in der gleich viele Autos vorbeifahren, desto größer ist die Verkehrsstromstärke."}},
       {id:"c", lbl:"Vergleich 3", mode:"time", A:{s:10,v:15,T:10,t0:0.4}, B:{s:15,v:18,T:20,t0:0.4},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"A",
@@ -585,7 +585,7 @@ const state = {
   cmpDone:{}, cmpAnswered:{},
   measMode:{car:"time", water:"time", wire:"time"}, measTarget:{car:10, water:10, wire:10},
   prot:{car:[], water:[], wire:[]}, protCount:{car:0, water:0, wire:0}, solvedAt:{car:0, water:0, wire:0},
-  did:{}, lastMiss:{}, narrowReady:{}, narrowTimer:{},
+  did:{}, lastMiss:{}, ovSeen:false, narrowReady:{}, narrowTimer:{},
   fx:{}  // Formelbaukasten-Zustand
 };
 for(const k of ["car","water","wire"]){
@@ -598,14 +598,14 @@ for(const k of ["car","water","wire"]){
 
 /* ===================== Seitenleiste ===================== */
 const side = $("side");
-const NEXTST = {car:"water", water:"wire", wire:"ov"};
-const NEXTNAME = {car:"Weiter zum Wasserrohr →", water:"Weiter zum Draht →", wire:"Zur Übersicht →"};
+const NEXTST = {car:"wire", water:"ov", wire:"ov"};
+const NEXTNAME = {car:"Weiter zum Draht →", water:"Zur Übersicht →", wire:"Zur Übersicht →"};
 // Schritt 1 ist erledigt, wenn alle Teilaufgaben mit Bedingung erfüllt sind
 function taskDone(st,i){ return !!(state.did[st] && state.did[st][i]); }
 function step1Done(st){ return ST[st].tasks.every((t,i)=>!t.test || taskDone(st,i)); }
 function step2Done(st){ return ST[st].compares.every(c=>{ const a=state.cmpAnswered[st+c.id]; return a && a.jd; }); }
 function stationDone(st){ return !!state.solved[st]; }
-function unlocked(st){ return st==="ov" || st==="car" || (st==="water" && stationDone("car")) || (st==="wire" && stationDone("water")); }
+function unlocked(st){ return st==="ov" || st==="car" || (st==="wire" && stationDone("car")) || (st==="water" && stationDone("wire") && state.ovSeen); }
 function glowStep(st){
   if(state.solved[st]) return 0;
   if(step2Done(st)) return 3;
@@ -674,7 +674,7 @@ function nextButtonTop(st){
 }
 function renderSide(){
   const st=state.st;
-  if(st==="ov"){ side.innerHTML = `<div class="panel wide task"><h2>Übersicht</h2><p>Hier siehst du die drei Formeln, die du gefunden hast, nebeneinander.</p><p>Noch nicht gefundene Formeln sind mit „?“ markiert.</p></div>`; return; }
+  if(st==="ov"){ side.innerHTML = `<div class="panel wide task"><h2>Übersicht</h2><p>Hier siehst du die Formeln, die du gefunden hast, nebeneinander.</p><p>Noch nicht gefundene Formeln sind mit „?“ markiert.</p></div>`; return; }
   const S=ST[st], sc=state.scenes[st];
   let h = stepButtons();
   if(state.step===1){
@@ -724,14 +724,14 @@ function renderSide(){
       const r=state.cmpResult;
       h += `<div class="panel wide"><h2>Messwerte</h2><table class="prot"><tr><th></th><th>${st==="water"?"ΔV":st==="car"?"ΔZ":"N (Elektronen)"}</th><th>Δt</th></tr>
             <tr><td><b>A</b></td><td>${r.A.x}</td><td>${r.A.t}</td></tr><tr><td><b>B</b></td><td>${r.B.x}</td><td>${r.B.t}</td></tr></table>
-            <p class="red" style="margin:6px 0 0">Trage die Messwerte in die Tabelle auf deinem Arbeitsblatt ein.</p>
+            ${st==="water"?"":`<p class="red" style="margin:6px 0 0">Trage die Messwerte in die Tabelle auf deinem Arbeitsblatt ein.</p>`}
             <p class="task" style="margin:8px 0 6px"><b>${c.q}</b></p>
             <div class="row">${["A","B","same"].map(o=>`<button class="btn ${ans&&ans.choice===o?"on":""}" data-ans="${o}">${o==="same"?"gleich stark":o}</button>`).join("")}</div>
             <div class="fb ${ans? (ans.choice===c.ans?"ok":"bad"):""} ${ans?"show":""}">${ans? (ans.choice===c.ans? "<b>Richtig!</b>" : (c.hint[ans.choice]||"Noch nicht. Schau dir die Messwerte noch einmal genau an.")) : ""}</div>`;
       if(ans && ans.choice===c.ans){
         h += `<p class="task" style="margin:10px 0 6px">Vervollständige: ${c.jd.pre} <b>…</b> ${c.jd.post}</p>
               <div class="row">${c.jd.opts.map((o,i)=>`<button class="btn ${ans.jd===i+1||ans.jdWrong===i+1?"on":""}" data-jd="${i}">${o}</button>`).join("")}</div>
-              ${ans.jd ? `<div class="fb ok show">${c.jd.pre} <b>${c.jd.opts[c.jd.ok]}</b> ${c.jd.post}</div><p class="red" style="margin:6px 0 0">Vervollständige den Satz auf deinem Arbeitsblatt.</p>` : ans.jdWrong ? `<div class="fb bad show">Überlege noch einmal.</div>`:""}`;
+              ${ans.jd ? `<div class="fb ok show">${c.jd.pre} <b>${c.jd.opts[c.jd.ok]}</b> ${c.jd.post}</div>${st==="water"?"":`<p class="red" style="margin:6px 0 0">Vervollständige den Satz auf deinem Arbeitsblatt.</p>`}` : ans.jdWrong ? `<div class="fb bad show">Überlege noch einmal.</div>`:""}`;
         if(ans.jd){
           if(step2Done(st)) h += `<button class="btn next glow" data-step="3">Gehe weiter zu 3 →</button>`;
           else if(nextOpen) h += `<button class="btn next glow" data-cmp="${nextOpen.id}">Weiter zu ${nextOpen.lbl} →</button>`;
@@ -886,7 +886,7 @@ function evaluate(key){
   if(op==="bruch" && a==="x"){
     return {cls:"ok", ok:true, html:`<b>Richtig, es ist ein Bruch!</b> Nach deiner Messung in Schritt 2 ist bei ${right} der ${nameStr} stärker – und deine Rechnung ergibt das auch.${tab}
       <p style="margin:8px 0 0">${cfg.xMore} Und: Je größer die Zeit Δt für dieselbe Menge, desto kleiner die Stromstärke. Deshalb steht ${nameOf("x")} im <b>Zähler</b> und Δt im <b>Nenner</b>.</p>
-      <p class="red" style="margin:8px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p>`};
+      ${cfg.station==="water"?"":`<p class="red" style="margin:8px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p>`}`};
   }
   if(op==="mal"){
     return {cls:"bad", html:`Nach deiner Messung in Schritt 2 ist bei <b>${right}</b> der ${nameStr} stärker. Deine Rechnung ergibt aber bei <b>${wrong}</b> den größeren Wert.${tab}
@@ -912,7 +912,7 @@ function formulaCfg(key){
 
 function renderOverlay(){
   const ov=$("overlay"), st=state.st;
-  if(st==="ov"){ ov.classList.add("show"); ov.innerHTML=overviewHTML(); return; }
+  if(st==="ov"){ if(state.solved.wire && !state.ovSeen){ state.ovSeen=true; updateTabs(); } ov.classList.add("show"); ov.innerHTML=overviewHTML(); return; }
   if(state.step!==3){ ov.classList.remove("show"); return; }
   ov.classList.add("show");
   let h="";
@@ -940,7 +940,7 @@ function renderOverlay(){
 function nE(c){ return c===0 ? "0" : c+" · 10¹⁸"; }
 function solvedBox(st){
   if(st==="car") return `<div class="box"><div class="result"><span class="isym"><span class="sym">I</span><sub>Verkehr</sub></span> = ${fracHTML("ΔZ","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Autos pro Sekunde (Autos/s)</span></div>
-    <p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-goto="water">Weiter zum Wasserrohr →</button></div>`;
+    <p class="lead" style="margin:10px 0 0">Super, du hast auch die freiwillige Station geschafft! Die Formel ist genauso aufgebaut wie beim Verkehr und beim elektrischen Strom.</p><button class="btn next glow" data-goto="ov">Zur Übersicht →</button></div>`;
   if(st==="water") return `<div class="box"><div class="result"><span class="isym"><span class="sym">I</span><sub>Wasser</sub></span> = ${fracHTML("ΔV","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Liter pro Sekunde (L/s)</span></div>
     <p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-goto="wire">Weiter zum Draht →</button></div>`;
   return `<div class="box"><div class="result">I = ${fracHTML("ΔQ","Δt")} = ${fracHTML("N · e","Δt")}</div>
@@ -951,17 +951,17 @@ function solvedBox(st){
 function overviewHTML(){
   const s=state.solved, q='<td class="q">?</td>';
   const col = (k, txt) => s[k] ? `<td>${txt}</td>` : q;
-  const row = (th, a, b, c) => `<tr><th>${th}</th>${col("car",a)}${col("water",b)}${col("wire",c)}</tr>`;
-  return `<h1 style="margin:0 0 12px">Drei Ströme im Vergleich</h1>
+  const row = (th, a, b, c) => `<tr><th>${th}</th>${col("car",a)}${col("wire",c)}${col("water",b)}</tr>`;
+  return `<h1 style="margin:0 0 12px">Ströme im Vergleich</h1>
   <table class="ovt">
-    <tr><th></th><th>Straße</th><th>Wasserrohr</th><th>Draht</th></tr>
+    <tr><th></th><th>Straße</th><th>Draht</th><th>* Wasserrohr<br><small>(freiwillig)</small></th></tr>
     ${row("Was strömt?","Autos","Wasser","Elektronen (Ladung)")}
     ${row("Wo wird gemessen?","Messlinie","Testfläche","Testfläche (Leiterquerschnitt)")}
     ${row("Was wird gemessen?","Anzahl ΔZ der Autos<br>und Zeit Δt","Volumen ΔV<br>und Zeit Δt","Ladung ΔQ = N · e<br>und Zeit Δt")}
     ${row("Stromstärke",`<span class="isym"><span class="sym">I</span><sub>Verkehr</sub></span> = ${fracHTML("ΔZ","Δt")}`,`<span class="isym"><span class="sym">I</span><sub>Wasser</sub></span> = ${fracHTML("ΔV","Δt")}`,`<span class="sym">I</span> = ${fracHTML("ΔQ","Δt")}`)}
     ${row("Einheit","Autos/s","L/s","C/s = A (Ampere)")}
   </table>
-  ${s.wire ? `<p class="lead" style="margin-top:16px">Gemeinsam ist allen drei Strömen: Die Stromstärke gibt an, <b>wie viel pro Zeit</b> durch eine Messstelle strömt. Gleiche Stromstärke heißt aber nicht gleiche Geschwindigkeit: Dichte, langsame Teilchen können denselben Strom ergeben wie lockere, schnelle.</p>` : `<p class="lead" style="margin-top:16px">Die Fragezeichen verschwinden, sobald du die Formel der jeweiligen Station gefunden hast.</p>`}`;
+  ${s.wire ? `<p class="lead" style="margin-top:16px">Gemeinsam ist allen Strömen: Die Stromstärke gibt an, <b>wie viel pro Zeit</b> durch eine Messstelle strömt. Gleiche Stromstärke heißt aber nicht gleiche Geschwindigkeit: Dichte, langsame Teilchen können denselben Strom ergeben wie lockere, schnelle.</p>${s.water ? "" : `<p class="lead" style="margin-top:10px">Freiwillig: Untersuche noch, wie man die Stärke eines Wasserstroms angibt.</p><button class="btn next glow" data-goto="water" style="max-width:360px">* Wasserrohr (freiwillig) →</button>`}` : `<p class="lead" style="margin-top:16px">Die Fragezeichen verschwinden, sobald du die Formel der jeweiligen Station gefunden hast.</p>`}`;
 }
 
 $("overlay").addEventListener("click", e=>{
