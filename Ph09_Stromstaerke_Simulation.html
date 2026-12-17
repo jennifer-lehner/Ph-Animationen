@@ -18,7 +18,9 @@
   .tabs{display:flex;gap:8px}
   ol.alpha{list-style:none;counter-reset:alp;padding-left:22px} ol.alpha>li{counter-increment:alp;position:relative} ol.alpha>li::before{content:counter(alp,lower-alpha) ")";position:absolute;left:-22px;font-weight:700}
   ol.alpha>li[style*="list-style:none"]{counter-increment:none} ol.alpha>li[style*="list-style:none"]::before{content:none}
-  .keybtn{flex:0 0 52px;min-height:52px;border-radius:12px;border:2px solid var(--line);background:#121a40;color:#d7defc;font-size:22px;cursor:pointer}
+  .keybtn{flex:0 0 44px;min-height:52px;padding:0;border-radius:12px;border:2px solid var(--line);background:#121a40;color:#d7defc;font-size:22px;cursor:pointer}
+  .tabs .tab{font-size:15px;white-space:nowrap;padding-left:6px;padding-right:6px;gap:6px}
+  .tabs .tab svg{width:24px}
   .keybtn.on{background:#1f7a3a;border-color:#2aa84a}
   #pwbox{position:absolute;z-index:50;top:70px;left:12px;background:#eef1f8;color:#1b2236;border-radius:12px;padding:12px;box-shadow:0 6px 24px rgba(0,0,0,.4);display:none;font-size:15px}
   #pwbox.show{display:block} #pwbox input{font-size:16px;padding:6px 8px;border-radius:8px;border:1px solid #9aa;width:170px} #pwbox .msg{margin-top:6px;color:#c0392b;font-weight:700;min-height:18px}
