@@ -506,14 +506,14 @@ const ST = {
   car:{
     name:"Straße", obj:"Autos",
     sliders:[
-      {key:"s", lbl:"Abstand der Autos", min:10, max:20, step:5, val:15, ticks:["dicht","locker"]},
-      {key:"v", lbl:"Geschwindigkeit", min:8, max:16, step:4, val:12, ticks:["langsam","schnell"]}],
+      {key:"s", lbl:"Abstand der Autos", min:10, max:20, step:0.5, val:15, ticks:["dicht","locker"]},
+      {key:"v", lbl:"Geschwindigkeit", min:8, max:16, step:0.5, val:12, ticks:["langsam","schnell"]}],
     narrow:false,
     task1:"", intro:"",
     tasks:[
       {txt:"Verändere Abstand und Geschwindigkeit. Wann kommen <i>viele</i> Autos an der Messlinie vorbei?"},
-      {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Autos.", test:p=>p.s<15 && p.v<12, need:"Für b) brauchst du dichte, langsame Autos: Schiebe beide Regler ganz nach links."},
-      {txt:"Miss 10 s lang mit <u>lockeren, schnellen</u> Autos. Vergleiche die Anzahl ΔZ mit b).", test:p=>p.s>15 && p.v>12, need:"Für c) brauchst du lockere, schnelle Autos: Schiebe beide Regler ganz nach rechts."}],
+      {txt:"Miss 10 s lang mit <u>möglichst dichten, langsamen</u> Autos (beide Regler ganz links).", test:p=>p.s<=10 && p.v<=8, need:"Für b) brauchst du möglichst dichte, langsame Autos: Schiebe beide Regler ganz nach links."},
+      {txt:"Miss 10 s lang mit <u>möglichst lockeren, schnellen</u> Autos (beide Regler ganz rechts). Vergleiche die Anzahl ΔZ mit b).", test:p=>p.s>=20 && p.v>=16, need:"Für c) brauchst du möglichst lockere, schnelle Autos: Schiebe beide Regler ganz nach rechts."}],
     compares:[
       {id:"a", lbl:"Vergleich 1", mode:"time", A:{s:12.5,v:15,T:10,t0:0.4}, B:{s:10,v:18,T:10,t0:0.4},
        q:"Auf welcher Straße ist der Verkehr stärker?", ans:"B",
@@ -536,7 +536,7 @@ const ST = {
     sliders:[
       {key:"area", lbl:"Rohrweite (Querschnitt)", min:10, max:40, step:1, val:20, ticks:["eng","weit"]},
       {key:"vcm", lbl:"Wasserpumpe", min:10, max:50, step:1, val:30, ticks:["schwach","stark"]}],
-    narrow:true, narrowLbl:"Verengung im Rohr",
+    narrow:false, narrowLbl:"Verengung im Rohr",
     task1:"", intro:"Gemessen wird das Wasservolumen ΔV (in Litern), das durch die Testfläche fließt.",
     tasks:[
       {txt:"Miss 10 s lang mit <u>engem</u> Rohr und <u>starker</u> Wasserpumpe.", test:p=>p.area<25 && p.vcm>30, need:"Für a) brauchst du ein enges Rohr (Regler nach links) und eine starke Wasserpumpe (Regler nach rechts)."},
@@ -556,7 +556,7 @@ const ST = {
     sliders:[
       {key:"s", lbl:"Abstand der Elektronen", min:3, max:12, step:0.5, val:6, ticks:["dicht","locker"]},
       {key:"v", lbl:"Geschwindigkeit", min:4, max:16, step:0.5, val:9, ticks:["langsam","schnell"]}],
-    narrow:true, narrowLbl:"dünnere Stelle im Draht",
+    narrow:false, narrowLbl:"dünnere Stelle im Draht",
     intro:"Gemessen wird die Anzahl N der Elektronen, die durch die Testfläche fließen.",
     tasks:[
       {txt:"Miss 10 s lang mit <u>dichten, langsamen</u> Elektronen.", test:p=>p.s<7.5 && p.v<10, need:"Für a) brauchst du dichte, langsame Elektronen: Schiebe beide Regler nach links (unter die Mitte)."},
@@ -604,10 +604,10 @@ const NEXTNAME = {car:"Weiter zum Wasserrohr →", water:"Weiter zum Draht →",
 function taskDone(st,i){ return !!(state.did[st] && state.did[st][i]); }
 function step1Done(st){ return ST[st].tasks.every((t,i)=>!t.test || taskDone(st,i)); }
 function step2Done(st){ return ST[st].compares.every(c=>{ const a=state.cmpAnswered[st+c.id]; return a && a.jd; }); }
-function stationDone(st){ return st==="car" ? state.solved.car : !!state.narrowReady[st]; }
+function stationDone(st){ return !!state.solved[st]; }
 function unlocked(st){ return st==="ov" || st==="car" || (st==="water" && stationDone("car")) || (st==="wire" && stationDone("water")); }
 function glowStep(st){
-  if(state.solved[st]) return (st!=="car" && !state.narrowReady[st]) ? 1 : 0;
+  if(state.solved[st]) return 0;
   if(step2Done(st)) return 3;
   if(step1Done(st)) return 2;
   return 0;
@@ -667,8 +667,7 @@ function meterHTML(k){
 }
 function nextButtonTop(st){
   if(state.solved[st]){
-    if(st!=="car" && state.narrowReady[st]) return `<button class="btn next glow" data-gost="${NEXTST[st]}" style="margin-top:0">${NEXTNAME[st]}</button>`;
-    return "";
+    return `<button class="btn next glow" data-gost="${NEXTST[st]}" style="margin-top:0">${NEXTNAME[st]}</button>`;
   }
   if(step1Done(st)) return `<button class="btn next glow" data-step="2" style="margin-top:0">Gehe weiter zu 2 →</button>`;
   return "";
@@ -681,7 +680,7 @@ function renderSide(){
   if(state.step===1){
     const running = sc.meas && sc.meas.running;
     h += nextButtonTop(st);
-    const afterFormula = state.solved[st] && st!=="car";
+    const afterFormula = false;
     if(afterFormula){
       const nm = st==="water" ? '<span class="isym"><span class="sym">I</span><sub>Wasser,1</sub></span> und <span class="isym"><span class="sym">I</span><sub>Wasser,2</sub></span>' : '<span class="isym"><span class="sym">I</span><sub>1</sub></span> und <span class="isym"><span class="sym">I</span><sub>2</sub></span>';
       h += `<div class="panel wide task"><div class="aufg">Aufgabe: Du hast die Formel gefunden! Jetzt gibt es an beiden Testflächen ein Messgerät.<ol type="a">
@@ -943,11 +942,11 @@ function solvedBox(st){
   if(st==="car") return `<div class="box"><div class="result"><span class="isym"><span class="sym">I</span><sub>Verkehr</sub></span> = ${fracHTML("ΔZ","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Autos pro Sekunde (Autos/s)</span></div>
     <p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-goto="water">Weiter zum Wasserrohr →</button></div>`;
   if(st==="water") return `<div class="box"><div class="result"><span class="isym"><span class="sym">I</span><sub>Wasser</sub></span> = ${fracHTML("ΔV","Δt")} <span style="font-size:18px;font-weight:500;color:#c8d0f0">Einheit: Liter pro Sekunde (L/s)</span></div>
-    <p class="lead" style="margin:10px 0 0">In Schritt 1 gibt es jetzt ein Messgerät für die Wasserstromstärke.</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-gotostep="1">Gehe zurück zu 1 und schalte die ${st==="water"?"Verengung":"dünnere Stelle"} ein →</button></div>`;
+    <p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-goto="wire">Weiter zum Draht →</button></div>`;
   return `<div class="box"><div class="result">I = ${fracHTML("ΔQ","Δt")} = ${fracHTML("N · e","Δt")}</div>
     <p class="lead" style="margin:10px 0 0">Die Einheit ist Coulomb pro Sekunde. Dafür gibt es einen eigenen Namen: <b>1 C/s = 1 A (Ampere)</b>.<br>
     A: I = 4,8 C : 20 s = 0,24 A<br>B: I = 3,2 C : 10 s = 0,32 A</p>
-    <p class="lead" style="margin:6px 0 0">In Schritt 1 gibt es jetzt ein Amperemeter. In Wirklichkeit bewegen sich die Elektronen übrigens sehr langsam, meist weniger als 1 mm pro Sekunde!</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-gotostep="1">Gehe zurück zu 1 und schalte die ${st==="water"?"Verengung":"dünnere Stelle"} ein →</button></div>`;
+    <p class="lead" style="margin:6px 0 0">In Wirklichkeit bewegen sich die Elektronen übrigens sehr langsam, meist weniger als 1 mm pro Sekunde!</p><p class="red" style="margin:10px 0 0">Übertrage die Formel auf dein Arbeitsblatt.</p><button class="btn next glow" data-goto="ov">Zur Übersicht →</button></div>`;
 }
 function overviewHTML(){
   const s=state.solved, q='<td class="q">?</td>';
