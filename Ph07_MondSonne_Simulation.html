@@ -66,11 +66,14 @@
   .phase{margin-top:6px;font-size:14px;color:var(--muted)}
   .hint{font-size:12.5px;line-height:1.35;color:#3d4660}
   body.phasen .ecl{display:none}
+  body:not(.phasen) .phonly{display:none}
   .tip{font-size:12.5px;color:var(--muted);margin-top:4px}
 
   /* Hochformat (z. B. iPad hochkant): eigene Anordnung, ebenfalls ohne Scrollen */
   .app.portrait{grid-template-columns:1fr;grid-template-rows:auto 1fr;width:820px;height:1180px}
-  .app.portrait .stage{grid-template-columns:1fr 1fr;grid-template-rows:480px 300px auto}
+  .app.portrait .stage{grid-template-columns:1fr 1fr;grid-template-rows:420px 270px auto}
+  .app.portrait .status{font-size:13.5px}
+
   .app.portrait .overview{grid-column:1 / span 2}
   .app.portrait .col{grid-column:1 / span 2;grid-template-columns:1fr 1fr;grid-template-rows:1fr}
   .app.portrait .timebar{grid-column:1 / span 2}
@@ -138,6 +141,7 @@
       <div class="head" id="statusHead">–</div>
       <div id="statusText">–</div>
       <div class="phase" id="phaseText">Mondphase: –</div>
+      <div class="phase phonly" id="seasonText"></div>
     </div>
 
     <div class="panel">
@@ -148,6 +152,8 @@
       <label class="chk"><input type="checkbox" id="cOrbit" checked><span class="sw" style="border:1px dashed #8a93b8;background:none"></span>Bahnen</label>
       <label class="chk"><input type="checkbox" id="cLabels" checked><span class="sw" style="border:none;font-size:12px;font-weight:700;width:26px;text-align:center">Aa</span>Beschriftungen</label>
       <label class="chk ecl"><input type="checkbox" id="cStop" checked><span class="sw" style="border:none;width:26px;height:18px"><svg width="26" height="18" viewBox="0 0 26 18"><rect x="7" y="2" width="4" height="14" rx="1" fill="#1b2236"/><rect x="15" y="2" width="4" height="14" rx="1" fill="#1b2236"/></svg></span>Bei Finsternis anhalten</label>
+      <label class="chk phonly"><input type="checkbox" id="cAxis"><span class="sw" style="border:none;height:0;border-top:3px solid #ff8a5c"></span>Erdachse</label>
+      <label class="chk phonly"><input type="checkbox" id="cSeasons"><span class="sw" style="border:none;width:26px;height:18px"><svg width="26" height="18" viewBox="0 0 26 18"><circle cx="13" cy="9" r="5" fill="#7fd3a0" stroke="#fff" stroke-width="1.2"/></svg></span>Jahreszeiten</label>
       <div class="tip">Tipp: Du kannst den Mond (und im Überblick auch die Erde) mit dem Finger oder der Maus verschieben.</div>
     </div>
 
@@ -161,6 +167,9 @@
 const R_S = 48, D_SE = 270, R_E = 28, A_M = 66, R_M = 12;
 const W_E = 2*Math.PI/365.25;   // Winkelgeschwindigkeit Erde (rad pro Tag)
 const W_M = 2*Math.PI/27.32;    // Winkelgeschwindigkeit Mond um die Erde (siderisch)
+const AXIS_DEFAULT = false;
+const SEASONS_DEFAULT = false;  // Jahreszeiten-Markierungen beim Start ausgeschaltet      // Erdachse beim Start ausgeschaltet (true = eingeschaltet)
+const TILT = 23.5*Math.PI/180;  // Neigung der Erdachse gegen das Lot auf die Erdbahnebene
 const INC = 5*Math.PI/180;       // Neigung der Mondbahn gegen die Erdbahnebene
 // Tage pro Sekunde bei Geschwindigkeit x1 (normal): Finsternisse langsamer, damit man den Schattendurchgang verfolgen kann
 const DAYS_PER_SEC = {phasen:1, mond:0.25, sonne:0.25};
@@ -169,7 +178,7 @@ const COL = {sun:"#ffc000", earthLit:"#2e86c1", earthDark:"#0e2a44", moonLit:"#d
 
 const st = {
   t:0, thE0:0, thM0:0, playing:true, speed:1, mode:"mond",
-  show:{rays:true, core:true, pen:true, orbit:true, labels:true, stop:true},
+  show:{rays:true, core:true, pen:true, orbit:true, labels:true, stop:true, axis:AXIS_DEFAULT, seasons:SEASONS_DEFAULT},
   lastEclipseFlag:"", dragging:null, resumeAfterDrag:false
 };
 // Bei 0 Tagen steht die Erde in allen drei Animationen rechts von der Sonne
@@ -480,7 +489,8 @@ function drawOverview(P, ev){
     const awayM = norm(sub(P.M,P.E));
     label(g, add(mS, mul(awayM, R_M*s+14)), "Mond", {size:12});
   }
-  if(st.mode==="phasen") drawAxisOverview(g, view.map(P.E), R_E*view.s);
+  if(st.mode==="phasen" && st.show.seasons) drawSeasonMarkers(g, view, P);
+  if(st.mode==="phasen" && st.show.axis) drawAxisOverview(g, view.map(P.E), R_E*view.s);
 }
 
 // ---------- Seitenansicht: Neigung der Mondbahn ----------
@@ -509,9 +519,13 @@ function drawSide(P){
   // Abstand des Mondes zur Erdbahnebene
   if(Math.abs(my-cy)>1.5){ g.strokeStyle="rgba(255,210,63,0.9)"; g.lineWidth=1.2; g.setLineDash([3,3]);
     g.beginPath(); g.moveTo(mx,cy); g.lineTo(mx,my); g.stroke(); g.setLineDash([]); }
-  const TILT = 23.4*Math.PI/180;   // Neigung der Erdachse gegen das Lot auf die Erdbahnebene
   const ax = V(Math.sin(TILT), -Math.cos(TILT)), aL = rE*2.0;
   const drawEarth = ()=>{
+    if(!st.show.axis){ g.fillStyle=COL.earthLit; g.beginPath(); g.arc(cx,cy,rE,0,2*Math.PI); g.fill();
+      g.strokeStyle="rgba(255,255,255,0.6)"; g.lineWidth=1.2; g.stroke(); return; }
+    // zur Erdachse senkrechte gestrichelte Linie
+    g.strokeStyle="rgba(255,176,143,0.9)"; g.lineWidth=1.3; g.setLineDash([5,4]);
+    g.beginPath(); g.moveTo(cx-(-ax.y)*aL*0.9, cy-ax.x*aL*0.9); g.lineTo(cx+(-ax.y)*aL*0.9, cy+ax.x*aL*0.9); g.stroke(); g.setLineDash([]);
     // Erdachse (hinterer Teil wird von der Erde verdeckt, daher zuerst zeichnen)
     g.strokeStyle="#ff8a5c"; g.lineWidth=2.2; g.lineCap="round";
     g.beginPath(); g.moveTo(cx-ax.x*aL, cy-ax.y*aL); g.lineTo(cx+ax.x*aL, cy+ax.y*aL); g.stroke();
@@ -539,10 +553,31 @@ function drawSide(P){
   g.fillText("Neigung 5° echt, Größen nicht maßstabsgetreu", w-10, h-10); g.restore();
 }
 
-// Erdachse im Überblick: um 23,4° gegen das Lot geneigt, zeigt immer in dieselbe Richtung im Raum
+// Die vier besonderen Tage als anklickbare Punkte auf der Erdbahn
+function seasonPoint(k){ const th = k*Math.PI/2; return V(D_SE*Math.cos(th), -D_SE*Math.sin(th)); }
+function drawSeasonMarkers(g, view, P){
+  for(const [k,date,name] of ANCHORS){
+    const th = k*Math.PI/2, q = view.map(seasonPoint(k));
+    const on = Math.abs(wrapPi(P.thE - th)) < 0.02;
+    // Punkt nur zeichnen, wenn die Erde nicht gerade darauf steht (sonst würde er die Erde verdecken)
+    if(!on){ g.save(); g.fillStyle = "#7fd3a0"; g.strokeStyle="#fff"; g.lineWidth=1.5;
+      g.beginPath(); g.arc(q.x,q.y,7,0,2*Math.PI); g.fill(); g.stroke(); g.restore(); }
+    // Beschriftung innerhalb der Erdbahn, außerhalb der Mondbahn
+    const f = (k%2===0) ? 0.50 : 0.66;
+    const t = view.map(V(f*D_SE*Math.cos(th), -f*D_SE*Math.sin(th)));
+    const col = on ? "#ffd23f" : "#bdf0d0";
+    label(g, V(t.x, t.y-8), date, {size:12, bold:true, color:col});
+    label(g, V(t.x, t.y+8), name, {size:11, color:col});
+  }
+}
+
+// Erdachse im Überblick: um 23,5° gegen das Lot geneigt, zeigt immer in dieselbe Richtung im Raum
 function drawAxisOverview(g, c, r){
-  const T = 23.4*Math.PI/180, d = V(Math.sin(T), -Math.cos(T)), L = r*2.1;
+  const T = TILT, d = V(Math.sin(T), -Math.cos(T)), L = r*2.1;
   g.save();
+  // zur Erdachse senkrechte gestrichelte Linie
+  g.strokeStyle="rgba(255,176,143,0.9)"; g.lineWidth=1.3; g.setLineDash([5,4]);
+  g.beginPath(); g.moveTo(c.x-d.y*L*0.9, c.y+d.x*L*0.9); g.lineTo(c.x+d.y*L*0.9, c.y-d.x*L*0.9); g.stroke(); g.setLineDash([]);
   // Bezugslinie (Lot) und Winkelbogen
   g.strokeStyle="rgba(255,255,255,0.7)"; g.lineWidth=1.2; g.setLineDash([4,3]);
   g.beginPath(); g.moveTo(c.x, c.y-r); g.lineTo(c.x, c.y-L); g.stroke(); g.setLineDash([]);
@@ -556,7 +591,7 @@ function drawAxisOverview(g, c, r){
   if(st.show.labels){
     label(g, V(c.x+d.x*L+8, c.y+d.y*L-2), "Erdachse", {size:12, align:"left", color:"#ffb08f"});
     const am = -Math.PI/2 + T/2;
-    label(g, V(c.x+Math.cos(am)*(ra+16)-4, c.y+Math.sin(am)*(ra+16)), "23,4°", {size:11, align:"right", color:"#ffd23f"});
+    label(g, V(c.x+Math.cos(am)*(ra+16)-4, c.y+Math.sin(am)*(ra+16)), "23,5°", {size:11, align:"right", color:"#ffd23f"});
   }
 }
 
@@ -776,6 +811,7 @@ function updateStatus(P, ev){
     document.getElementById("statusHead").textContent = "Mondphase: " + ph;
     document.getElementById("statusText").textContent = txt;
     document.getElementById("phaseText").textContent = "Der Mond " + lage + ".";
+    document.getElementById("seasonText").textContent = st.show.seasons ? seasonInfo(P.thE) : "";
     lastStatusKey = "phasen";
     return;
   }
@@ -841,6 +877,8 @@ speedEl.addEventListener("input", ()=>setSpeed(parseFloat(speedEl.value)));
 document.getElementById("btnReset").addEventListener("click", ()=>{
   setStart(st.mode); speedEl.value = 0; setSpeed(0);
   for(const [id,key] of map) { document.getElementById(id).checked = true; st.show[key] = true; }
+  document.getElementById("cAxis").checked = AXIS_DEFAULT; st.show.axis = AXIS_DEFAULT;
+  document.getElementById("cSeasons").checked = SEASONS_DEFAULT; st.show.seasons = SEASONS_DEFAULT;
   setPlaying(false);
 });
 function setMode(m){
@@ -860,8 +898,36 @@ document.getElementById("mMond").addEventListener("click", ()=>setMode("mond"));
 document.getElementById("mSonne").addEventListener("click", ()=>setMode("sonne"));
 document.getElementById("mPhasen").addEventListener("click", ()=>setMode("phasen"));
 const map = [["cRays","rays"],["cCore","core"],["cPen","pen"],["cOrbit","orbit"],["cLabels","labels"],["cStop","stop"]];
+document.getElementById("cAxis").checked = AXIS_DEFAULT;
+document.getElementById("cAxis").addEventListener("change", e=>{ st.show.axis = e.target.checked; });
+document.getElementById("cSeasons").checked = SEASONS_DEFAULT;
+document.getElementById("cSeasons").addEventListener("change", e=>{ st.show.seasons = e.target.checked; });
 for(const [id,key] of map) document.getElementById(id).addEventListener("change", e=>{ st.show[key] = e.target.checked; });
 document.addEventListener("keydown", e=>{ if(e.code==="Space" && e.target.tagName!=="INPUT"){ e.preventDefault(); setPlaying(!st.playing);} });
+
+// ---------- Jahreszeiten und besondere Tage ----------
+// Die Erdachse ist (im Bild) nach rechts geneigt. Steht die Erde rechts von der Sonne (Winkel 0), ist die Nordhalbkugel
+// von der Sonne weggeneigt: Wintersonnenwende. Danach im Umlaufsinn alle 90°: 21.3., 21.6., 23.9.
+const ANCHORS = [[0,"21. Dezember","Wintersonnenwende"],[1,"21. März","Tag-und-Nacht-Gleiche"],[2,"21. Juni","Sommersonnenwende"],[3,"23. September","Tag-und-Nacht-Gleiche"]];
+const ANCHOR_DOY = [0, 90, 182, 276, 365];   // Tage nach dem 21.12. (bis zum nächsten 21.12.)
+const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+function seasonInfo(thE){
+  const q = (((thE%(2*Math.PI))+2*Math.PI)%(2*Math.PI))/(Math.PI/2);   // 0..4
+  const i = Math.min(3, Math.floor(q)), f = q - i;
+  const doy = ANCHOR_DOY[i] + f*(ANCHOR_DOY[i+1]-ANCHOR_DOY[i]);
+  const dt = new Date(Date.UTC(2025,11,21) + Math.round(doy)*86400000);
+  const season = ["Winter","Frühling","Sommer","Herbst"][i];
+  let txt = `Datum: etwa ${dt.getUTCDate()}. ${MONTHS[dt.getUTCMonth()]} · Jahreszeit auf der Nordhalbkugel: ${season}`;
+  for(const [k,,name] of ANCHORS){ if(Math.abs(wrapPi(thE - k*Math.PI/2)) < 0.02) txt += ` (${name})`; }
+  return txt;
+}
+function jumpToSeason(k){
+  setPlaying(false);
+  const target = k*Math.PI/2, cur = positions(st.t).thE;
+  const d = ((target - cur)%(2*Math.PI)+2*Math.PI)%(2*Math.PI);
+  st.t += d/W_E;     // vorwärts bis zum gewählten Tag; der Mond läuft dabei mit
+  if(!st.show.axis){ st.show.axis = true; document.getElementById("cAxis").checked = true; }
+}
 
 // ---------- Ziehen von Mond und Erde ----------
 function pointerWorld(canvasKey, e){
@@ -874,6 +940,9 @@ function attachDrag(key){
     if(!views[key]) return;
     const P = positions(st.t), w = pointerWorld(key,e), tol = 20/views[key].s;
     let target = null;
+    if(key==="over" && st.mode==="phasen" && st.show.seasons){
+      for(let k=0;k<4;k++){ if(len(sub(w, seasonPoint(k))) < tol){ jumpToSeason(k); e.preventDefault(); return; } }
+    }
     if(len(sub(w,P.M)) < Math.max(R_M, tol)) target = "moon";
     else if(key==="over" && len(sub(w,P.E)) < Math.max(R_E, tol)) target = "earth";
     if(!target) return;
