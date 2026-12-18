@@ -144,7 +144,7 @@
       <h2>Anzeigen</h2>
       <label class="chk ecl"><input type="checkbox" id="cRays" checked><span class="sw ray"></span>Randstrahlen</label>
       <label class="chk ecl"><input type="checkbox" id="cCore" checked><span class="sw" style="background:#111"></span>Kernschatten</label>
-      <label class="chk ecl"><input type="checkbox" id="cPen" checked><span class="sw" style="background:#9a9eb0"></span>Übergangsschatten</label>
+      <label class="chk ecl"><input type="checkbox" id="cPen" checked><span class="sw" style="background:#9a9eb0"></span>Halbschatten</label>
       <label class="chk"><input type="checkbox" id="cOrbit" checked><span class="sw" style="border:1px dashed #8a93b8;background:none"></span>Bahnen</label>
       <label class="chk"><input type="checkbox" id="cLabels" checked><span class="sw" style="border:none;font-size:12px;font-weight:700;width:26px;text-align:center">Aa</span>Beschriftungen</label>
       <label class="chk ecl"><input type="checkbox" id="cStop" checked><span class="sw" style="border:none;width:26px;height:18px"><svg width="26" height="18" viewBox="0 0 26 18"><rect x="7" y="2" width="4" height="14" rx="1" fill="#1b2236"/><rect x="15" y="2" width="4" height="14" rx="1" fill="#1b2236"/></svg></span>Bei Finsternis anhalten</label>
@@ -219,7 +219,7 @@ function shadow(S, rs, B, rb, far){
   let core;
   if (L < far) core = [outer[0].Tb, apex, outer[1].Tb];
   else core = [outer[0].Tb, outer[0].end, outer[1].end, outer[1].Tb];
-  // Übergangsschatten wird von den beiden sich kreuzenden Randstrahlen begrenzt
+  // Halbschatten wird von den beiden sich kreuzenden Randstrahlen begrenzt
   const pen = [inner[1].Tb, inner[1].end, inner[0].end, inner[0].Tb];
   return {u, n, d, L, apex, core, pen, outer, inner, B, rb, far};
 }
@@ -507,13 +507,29 @@ function drawSide(P){
   // Abstand des Mondes zur Erdbahnebene
   if(Math.abs(my-cy)>1.5){ g.strokeStyle="rgba(255,210,63,0.9)"; g.lineWidth=1.2; g.setLineDash([3,3]);
     g.beginPath(); g.moveTo(mx,cy); g.lineTo(mx,my); g.stroke(); g.setLineDash([]); }
-  const drawEarth = ()=>{ g.fillStyle=COL.earthLit; g.beginPath(); g.arc(cx,cy,rE,0,2*Math.PI); g.fill();
-    g.strokeStyle="rgba(255,255,255,0.6)"; g.lineWidth=1.2; g.stroke(); };
+  const TILT = 23.4*Math.PI/180;   // Neigung der Erdachse gegen das Lot auf die Erdbahnebene
+  const ax = V(Math.sin(TILT), -Math.cos(TILT)), aL = rE*2.0;
+  const drawEarth = ()=>{
+    // Erdachse (hinterer Teil wird von der Erde verdeckt, daher zuerst zeichnen)
+    g.strokeStyle="#ff8a5c"; g.lineWidth=2.2; g.lineCap="round";
+    g.beginPath(); g.moveTo(cx-ax.x*aL, cy-ax.y*aL); g.lineTo(cx+ax.x*aL, cy+ax.y*aL); g.stroke();
+    g.fillStyle=COL.earthLit; g.beginPath(); g.arc(cx,cy,rE,0,2*Math.PI); g.fill();
+    g.strokeStyle="rgba(255,255,255,0.6)"; g.lineWidth=1.2; g.stroke();
+    // sichtbare Teile der Achse oberhalb und unterhalb der Erde nochmals darüber
+    g.strokeStyle="#ff8a5c"; g.lineWidth=2.2;
+    g.beginPath(); g.moveTo(cx+ax.x*rE, cy+ax.y*rE); g.lineTo(cx+ax.x*aL, cy+ax.y*aL); g.stroke();
+    g.beginPath(); g.moveTo(cx-ax.x*rE, cy-ax.y*rE); g.lineTo(cx-ax.x*aL, cy-ax.y*aL); g.stroke();
+    if(st.show.labels){
+      label(g, V(cx+ax.x*(aL+10), cy+ax.y*(aL+10)), "N", {bold:true, size:12, color:"#ffb08f"});
+      label(g, V(cx-ax.x*(aL+10), cy-ax.y*(aL+10)), "S", {bold:true, size:12, color:"#ffb08f"});
+      label(g, V(cx+ax.x*aL+12, cy+ax.y*aL+4), "Erdachse", {size:12, align:"left", color:"#ffb08f"});
+    }
+  };
   const drawMoon = ()=>{ g.fillStyle=COL.moonLit; g.beginPath(); g.arc(mx,my,rM,0,2*Math.PI); g.fill();
     g.strokeStyle="rgba(255,255,255,0.6)"; g.lineWidth=1; g.stroke(); };
   if(front){ drawEarth(); drawMoon(); } else { drawMoon(); drawEarth(); }
   if(st.show.labels){
-    label(g, V(cx, cy+rE+14), "Erde", {bold:true});
+    label(g, V(cx+rE+6, cy+rE+10), "Erde", {bold:true, align:"left"});
     label(g, V(mx, my-rM-11), "Mond", {size:12});
     const xl = L*0.55;
     label(g, V(cx-xl, cy+xl*Math.sin(INC)+16), "Erdbahnebene", {size:12, color:"#c3cdf5"});
@@ -549,7 +565,7 @@ function drawLupe(P, ev){
     if(st.show.pen){
       const rp = R_E + xP*(R_S+R_E)/sh.d, rcx = R_E - xP*(R_S-R_E)/sh.d;
       const pnt = add(ax(xP), mul(sh.n, -(rp+rcx)/2));
-      const a = view.map(pnt); label(g, add(a,V(0,0)), "Übergangsschatten", {size:12});
+      const a = view.map(pnt); label(g, add(a,V(0,0)), "Halbschatten", {size:12});
     }
   } else {
     if(st.show.core){
@@ -561,7 +577,7 @@ function drawLupe(P, ev){
       const xP = 20, rp = R_M + xP*(R_S+R_M)/sh.d;
       const anchor = view.map(add(ax(xP), mul(sh.n, -(rp*0.75))));
       const tpos = add(anchor, V(-20, -30));
-      leader(g, add(tpos,V(0,8)), anchor); label(g, tpos, "Übergangsschatten", {size:12});
+      leader(g, add(tpos,V(0,8)), anchor); label(g, tpos, "Halbschatten", {size:12});
     }
   }
 }
@@ -626,7 +642,7 @@ function drawBlick(P, ev){
     let txt = "Mondphase: " + phaseName(P.phi);
     if(ev.kind==="total") txt = "Der Mond ist ganz im Kernschatten – er leuchtet rötlich („Blutmond“).";
     else if(ev.kind==="partiell") txt = `Etwa ${Math.round(coreFrac*100)} % des Mondes sind im Kernschatten.`;
-    else if(ev.kind==="uebergang") txt = "Der Mond ist im Übergangsschatten – nur etwas dunkler.";
+    else if(ev.kind==="uebergang") txt = "Der Mond ist im Halbschatten – nur etwas dunkler.";
     cap.innerHTML = txt;
   } else {
     document.getElementById("blickTitle").textContent = "Blick von der Erde zur Sonne";
@@ -712,12 +728,12 @@ const TXT = {
   mond:{
     total:["Totale Mondfinsternis!","Der Mond befindet sich vollständig im Kernschatten der Erde. Etwas rötliches Licht gelangt durch die Atmosphäre der Erde trotzdem zu ihm."],
     partiell:["Partielle Mondfinsternis","Ein Teil des Mondes befindet sich im Kernschatten der Erde."],
-    uebergang:["Mond im Übergangsschatten","Der Mond befindet sich im Übergangsschatten der Erde. Er wird nur etwas dunkler – das fällt kaum auf."],
+    uebergang:["Mond im Halbschatten","Der Mond befindet sich im Halbschatten der Erde. Er wird nur etwas dunkler – das fällt kaum auf."],
     keine:["Keine Mondfinsternis","Der Mond befindet sich außerhalb des Schattens der Erde."]
   },
   sonne:{
-    total:["Totale Sonnenfinsternis!","Der Kernschatten des Mondes trifft die Erde. Nur in diesem kleinen Gebiet ist die Sonne ganz verdeckt. Im Übergangsschatten rundherum sieht man eine partielle Sonnenfinsternis."],
-    partiell:["Partielle Sonnenfinsternis","Nur der Übergangsschatten des Mondes trifft die Erde. Dort ist die Sonne teilweise verdeckt."],
+    total:["Totale Sonnenfinsternis!","Der Kernschatten des Mondes trifft die Erde. Nur in diesem kleinen Gebiet ist die Sonne ganz verdeckt. Im Halbschatten rundherum sieht man eine partielle Sonnenfinsternis."],
+    partiell:["Partielle Sonnenfinsternis","Nur der Halbschatten des Mondes trifft die Erde. Dort ist die Sonne teilweise verdeckt."],
     keine:["Keine Sonnenfinsternis","Der Schatten des Mondes trifft die Erde nicht."]
   }
 };
