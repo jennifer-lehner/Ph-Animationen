@@ -475,10 +475,12 @@ function drawOverview(P, ev){
     label(g, view.map(P.S), "Sonne", {bold:true, size:14, color:"#4a3200", stroke:false});
     const eS = view.map(P.E), mS = view.map(P.M);
     const awayE = norm(sub(P.E,P.M));   // Erde-Beschriftung auf der dem Mond abgewandten Seite
-    label(g, add(eS, mul(awayE, R_E*s+18)), "Erde", {bold:true});
+    if(st.mode==="phasen") label(g, V(eS.x - R_E*s - 8, eS.y + R_E*s*0.9), "Erde", {bold:true, align:"right"});
+    else label(g, add(eS, mul(awayE, R_E*s+18)), "Erde", {bold:true});
     const awayM = norm(sub(P.M,P.E));
     label(g, add(mS, mul(awayM, R_M*s+14)), "Mond", {size:12});
   }
+  if(st.mode==="phasen") drawAxisOverview(g, view.map(P.E), R_E*view.s);
 }
 
 // ---------- Seitenansicht: Neigung der Mondbahn ----------
@@ -520,8 +522,6 @@ function drawSide(P){
     g.beginPath(); g.moveTo(cx+ax.x*rE, cy+ax.y*rE); g.lineTo(cx+ax.x*aL, cy+ax.y*aL); g.stroke();
     g.beginPath(); g.moveTo(cx-ax.x*rE, cy-ax.y*rE); g.lineTo(cx-ax.x*aL, cy-ax.y*aL); g.stroke();
     if(st.show.labels){
-      label(g, V(cx+ax.x*(aL+10), cy+ax.y*(aL+10)), "N", {bold:true, size:12, color:"#ffb08f"});
-      label(g, V(cx-ax.x*(aL+10), cy-ax.y*(aL+10)), "S", {bold:true, size:12, color:"#ffb08f"});
       label(g, V(cx+ax.x*aL+12, cy+ax.y*aL+4), "Erdachse", {size:12, align:"left", color:"#ffb08f"});
     }
   };
@@ -537,6 +537,27 @@ function drawSide(P){
   }
   g.save(); g.fillStyle="#9aa6d6"; g.font="12px system-ui,Arial,sans-serif"; g.textAlign="right"; g.textBaseline="alphabetic";
   g.fillText("Neigung 5° echt, Größen nicht maßstabsgetreu", w-10, h-10); g.restore();
+}
+
+// Erdachse im Überblick: um 23,4° gegen das Lot geneigt, zeigt immer in dieselbe Richtung im Raum
+function drawAxisOverview(g, c, r){
+  const T = 23.4*Math.PI/180, d = V(Math.sin(T), -Math.cos(T)), L = r*2.1;
+  g.save();
+  // Bezugslinie (Lot) und Winkelbogen
+  g.strokeStyle="rgba(255,255,255,0.7)"; g.lineWidth=1.2; g.setLineDash([4,3]);
+  g.beginPath(); g.moveTo(c.x, c.y-r); g.lineTo(c.x, c.y-L); g.stroke(); g.setLineDash([]);
+  const ra = r*1.55;
+  g.strokeStyle="#ffd23f"; g.lineWidth=1.6;
+  g.beginPath(); g.arc(c.x, c.y, ra, -Math.PI/2, -Math.PI/2+T); g.stroke();
+  // Achse
+  g.strokeStyle="#ff8a5c"; g.lineWidth=2.4; g.lineCap="round";
+  g.beginPath(); g.moveTo(c.x-d.x*L, c.y-d.y*L); g.lineTo(c.x+d.x*L, c.y+d.y*L); g.stroke();
+  g.restore();
+  if(st.show.labels){
+    label(g, V(c.x+d.x*L+8, c.y+d.y*L-2), "Erdachse", {size:12, align:"left", color:"#ffb08f"});
+    const am = -Math.PI/2 + T/2;
+    label(g, V(c.x+Math.cos(am)*(ra+16)-4, c.y+Math.sin(am)*(ra+16)), "23,4°", {size:11, align:"right", color:"#ffd23f"});
+  }
 }
 
 function drawLupe(P, ev){
